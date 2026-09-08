@@ -1,3 +1,15 @@
+/**
+ * Point d'entree unique de l'application.
+ *
+ * L'ordre des operations est volontaire :
+ *   1. construction du client et des collections qui accueilleront les commandes
+ *   2. branchement des gestionnaires d'erreurs et des giveaways
+ *   3. chargement des commandes, commandes slash et evenements
+ *   4. connexion a Discord
+ *
+ * La connexion vient en dernier : si elle etait lancee avant le chargement,
+ * les premiers evenements recus n'auraient aucun ecouteur pour les traiter.
+ */
 import 'dotenv/config';
 import Discord from 'discord.js';
 import config from './Utils/config.js';

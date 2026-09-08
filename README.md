@@ -1,11 +1,19 @@
 # Bot de gestion Discord
 
-Bot de gestion mono-serveur écrit en Node.js avec discord.js v14. Il couvre la
-modération, la protection contre les raids, les tickets, la journalisation et
-l'animation d'un serveur communautaire.
+Bot de gestion pour un serveur Discord communautaire, écrit en Node.js avec
+discord.js v14. Il couvre la modération, la protection contre les raids, un
+système de tickets, la journalisation des événements du serveur et plusieurs
+fonctions d'animation.
 
-Le bot est volontairement **mono-serveur** : il quitte automatiquement toute
-guilde dont l'identifiant ne correspond pas à `guildId` dans la configuration.
+Le projet compte **109 commandes** réparties en 9 catégories, **17 écouteurs
+d'événements** et une base SQLite de 34 tables. L'ensemble est configurable
+depuis Discord : à l'exception du token, aucun réglage ne demande d'éditer un
+fichier.
+
+> Ce dépôt est un projet personnel réalisé pour apprendre la conception d'une
+> application Node.js structurée : chargement dynamique de modules, accès
+> concurrent à une base de données, intégration d'une API tierce et gestion des
+> droits d'accès.
 
 ## Fonctionnalités
 
@@ -28,6 +36,255 @@ guilde dont l'identifiant ne correspond pas à `guildId` dans la configuration.
   statistiques, message de bienvenue à variables, rôle automatique.
 - **Permissions** — 12 niveaux attribuables aux rôles, avec attachement des
   commandes niveau par niveau, whitelist et liste d'owners.
+
+## Technologies et choix
+
+| Technologie | Rôle | Pourquoi celle-ci |
+| --- | --- | --- |
+| Node.js 18+ | Environnement d'exécution | Modèle événementiel non bloquant, adapté à un bot qui attend en permanence des événements réseau |
+| discord.js v14 | Client de l'API Discord | Bibliothèque de référence, typée, qui masque la gestion de la passerelle WebSocket et des limites de débit |
+| ESM (`import`/`export`) | Système de modules | Standard du langage, et surtout `import()` dynamique — indispensable pour charger les commandes sans les lister à la main |
+| SQLite via `sqlite3` | Persistance | Aucun serveur à installer, la base est un fichier. Suffisant pour un seul serveur Discord, et déployable partout |
+| `dotenv` | Chargement des secrets | Sépare le token du code, condition pour publier le dépôt |
+| `discord-giveaways` | Tirages au sort | Gère la persistance et les minuteries des giveaways, un problème déjà résolu qu'il n'était pas utile de réécrire |
+
+### Pourquoi SQLite plutôt qu'un fichier JSON
+
+La première intuition, pour un bot, est de tout stocker dans un JSON. Deux
+raisons y font renoncer :
+
+- **Les écritures concurrentes.** Plusieurs événements peuvent modifier l'état au
+  même instant — un membre rejoint pendant qu'un modérateur sanctionne. Réécrire
+  un fichier entier à chaque fois expose à des pertes de données.
+- **Les recherches.** Retrouver les sanctions d'un membre parmi des milliers
+  d'entrées est une requête `WHERE` en SQL, contre un parcours complet en JSON.
+
+SQLite apporte les transactions et l'indexation sans imposer d'installer un
+serveur de base de données.
+
+## Architecture
+
+```
+index.js               point d'entrée unique
+command.template.js    gabarit de commande, jamais chargé par le bot
+Commands/              109 commandes à préfixe, un dossier par catégorie
+SlashCommands/         commandes slash
+Events/                17 écouteurs d'événements Discord
+Handler/               chargeurs et branchements
+Utils/                 code partagé : configuration, permissions, panneaux, audit
+Games/                 logique du jeu snake
+```
+
+### Le flux de démarrage
+
+`index.js` est le seul fichier à exécuter. Son déroulement est volontairement
+séquentiel :
+
+1. **Construction du client** avec les intents et les partials nécessaires, puis
+   création des collections qui accueilleront les commandes.
+2. **Branchement des gestionnaires transverses** — capture des erreurs non
+   interceptées, gestionnaire de giveaways.
+3. **Chargement des modules** — commandes, commandes slash, événements.
+4. **Connexion à Discord.**
+
+L'ordre n'est pas anodin. Dans une première version, `login()` était appelé avant
+le chargement, et les promesses des chargeurs n'étaient pas attendues : les
+premiers événements pouvaient arriver avant que leurs écouteurs existent. Le
+correctif tient en un `await` bien placé, mais le bug était invisible en
+développement et ne se serait manifesté qu'en production, sous charge.
+
+`command.template.js` n'est **pas** un second point d'entrée : c'est un gabarit à
+copier pour créer une commande. Il s'appelait `base.js`, un nom qui laissait croire
+à un fichier de démarrage alternatif.
+
+### Le chargement automatique des commandes
+
+Aucun fichier ne liste les commandes. `Handler/loader.js` parcourt récursivement
+les dossiers et importe chaque module :
+
+```js
+export function importer(fichier) {
+	return import(pathToFileURL(path.resolve(fichier)).href);
+}
+```
+
+Le passage par `pathToFileURL` n'est pas décoratif : sous Windows, `import()` d'un
+chemin absolu de la forme `D:\...` échoue, car la spécification ESM attend une URL.
+C'est le genre de détail qui ne se voit qu'au moment d'exécuter le projet sur un
+autre système.
+
+Ajouter une commande consiste donc à déposer un fichier dans le bon dossier. Le
+chargeur valide que chaque module expose bien `name` et `run`, et signale ceux qui
+ne s'importent pas sans interrompre le démarrage : une commande cassée ne doit pas
+empêcher les 108 autres de fonctionner.
+
+### Le système de permissions
+
+Le besoin : permettre à un propriétaire de déléguer certaines commandes à des
+rôles précis, sans dépendre des permissions natives de Discord, trop grossières.
+
+La solution repose sur deux tables et une cascade à cinq niveaux, décrite en tête
+de [Utils/perms.js](Utils/perms.js). L'essentiel tient dans le croisement de
+`permissions` (un rôle porte un niveau de 1 à 12) et `cmdperm` (une commande est
+rattachée à un niveau). Un membre peut lancer une commande si l'un de ses rôles
+porte un niveau auquel elle est rattachée.
+
+### L'affichage
+
+Les panneaux interactifs utilisent les **Components V2** de Discord plutôt que les
+embeds classiques. La différence est structurelle : dans un embed, les boutons
+occupent une ligne séparée sous le cadre ; dans un conteneur, ils sont des enfants
+du cadre, au même niveau que le texte et les séparateurs.
+
+[Utils/ui.js](Utils/ui.js) centralise cette construction derrière une fonction
+`panel()`, pour que les commandes décrivent ce qu'elles veulent afficher sans
+manipuler les builders de discord.js.
+
+### Handler
+
+| Fichier | Rôle |
+| --- | --- |
+| `loader.js` | Parcours récursif des dossiers et import compatible Windows |
+| `Commands.js` | Charge `Commands/`, enregistre noms et alias |
+| `slashCommands.js` | Charge `SlashCommands/` et prépare l'enregistrement Discord |
+| `Events.js` | Branche les écouteurs et capture leurs erreurs |
+| `giveaways.js` | Gestionnaire de tirages et récapitulatif de fin |
+| `anticrash.js` | Journalise les erreurs non capturées, arrêt propre sur SIGINT |
+
+## Difficultés rencontrées
+
+Les problèmes ci-dessous sont réels et documentés parce qu'ils ont chacun demandé
+une méthode différente pour être trouvés.
+
+### 89 copies de la même fonction
+
+Chaque commande embarquait sa propre copie du contrôle de permission : environ
+65 lignes identiques, dupliquées dans presque tous les fichiers. Toute correction
+de la logique d'accès aurait dû être répétée 89 fois.
+
+Remplacer aveuglément était risqué : rien ne garantissait que les copies fussent
+identiques. La démarche a donc été d'abord de **mesurer** — extraire le bloc de
+chaque fichier, normaliser le nom de la fonction, et comparer les empreintes.
+Résultat : 84 fichiers strictement identiques et 4 variantes ne différant que par
+le formatage et les noms de variables. La migration était donc sûre.
+
+Un cas particulier a été traité à part : `help.js` appelle la fonction une seconde
+fois, pour n'afficher à chaque membre que les commandes auxquelles il a accès. Il
+importe donc la fonction partagée au lieu de la garde.
+
+**Résultat : le commit de nettoyage retire 7 963 lignes** pour 2 912 ajoutées,
+dont l'essentiel provient de cette déduplication. Aucun changement de
+comportement : les 109 commandes ont été rechargées et validées après migration.
+
+### Une fonctionnalité qui n'avait jamais fonctionné
+
+Un module `antitoken` devait expulser les comptes Discord trop récents. Le code
+existait, était référencé à trois endroits, et s'affichait dans le tableau de bord
+du bot. Il n'avait pourtant jamais tourné : il interrogeait une colonne
+`antiraid.antitoken` qui n'avait jamais été créée. La requête échouait à chaque
+arrivée d'un membre, et le gestionnaire d'erreur sortait silencieusement.
+
+La cause profonde est instructive : `CREATE TABLE IF NOT EXISTS` **n'ajoute pas**
+une colonne à une table déjà créée. Ajouter un champ à un schéma existant demande
+une migration explicite :
+
+```js
+db.run('ALTER TABLE antiraid ADD COLUMN antitoken INTEGER DEFAULT 0', (err) => {
+	if (err && !err.message.includes('duplicate column')) console.error(err);
+});
+```
+
+L'erreur `duplicate column` est attendue dès le deuxième démarrage : il faut
+l'absorber sans masquer les autres.
+
+### Un ordre d'appel qui inverse le résultat
+
+En ajoutant un message privé prévenant le membre sanctionné, une contrainte non
+évidente apparaît : une fois la personne bannie, elle n'a plus de serveur en commun
+avec le bot, qui ne peut donc plus lui écrire. Le message doit partir **avant** la
+sanction, pas après. Écrit dans l'ordre naturel, le code se serait exécuté sans
+erreur et n'aurait jamais rien envoyé.
+
+### Un fichier absent du dépôt sans que rien ne l'indique
+
+Après avoir réécrit le `.gitignore`, un fichier nouvellement créé n'entrait pas
+dans les commits. La cause : le motif `logs/`, destiné aux fichiers de
+journalisation, correspondait aussi au dossier `Commands/Logs/` — git étant
+insensible à la casse sous Windows.
+
+Le piège tient à ce qu'un `.gitignore` **n'a aucun effet sur les fichiers déjà
+suivis** : les huit anciennes commandes du dossier continuaient d'apparaître
+normalement, et seule la nouvelle disparaissait. Un clone frais aurait donné un bot
+incomplet. Le correctif consiste à ancrer le motif à la racine : `/logs/`.
+
+La leçon retenue : `git status` ne suffit pas, il faut vérifier avec
+`git status --untracked-files=all` et `git check-ignore -v`.
+
+### Migrer un affichage sans casser l'existant
+
+Le passage des embeds aux Components V2 a révélé une dépendance cachée. Le code
+retirait le bouton du panneau précédent avec `message.edit({ components: [] })`.
+Inoffensif sur un embed, où le contenu vit ailleurs — destructeur en V2, où le
+texte **est** un composant : la ligne aurait vidé le message entier.
+
+Le remplacement consiste à supprimer l'ancien panneau et à en publier un nouveau,
+plutôt qu'à le modifier.
+
+## Compétences démontrées
+
+### JavaScript et programmation asynchrone
+
+- **Modules ESM et import dynamique** — chargement des commandes à l'exécution,
+  sans registre manuel, avec résolution d'URL compatible Windows et Linux.
+- **Encapsulation de callbacks en promesses.** Le pilote `sqlite3` fonctionne par
+  callbacks. Chaque requête est enveloppée dans une `Promise` pour permettre
+  l'usage de `async`/`await` et la propagation normale des erreurs.
+- **Maîtrise des rejets non capturés.** Un `.catch()` manquant sur une promesse
+  fait tomber le processus. Les points d'échec prévisibles — messages privés
+  fermés, salon supprimé en cours de partie, permissions manquantes — sont traités
+  explicitement.
+- **Fonctions d'ordre supérieur et fermetures**, notamment dans la boucle de jeu
+  du snake, où l'état de la partie vit dans la portée du callback d'envoi.
+
+### API Discord
+
+- Intents et partials, et compréhension de ce que chacun débloque.
+- Écoute de 17 événements de la passerelle.
+- Interactions : boutons, menus déroulants, fenêtres modales, commandes slash.
+- Components V2, et leurs contraintes propres.
+- Permissions de salon, hiérarchie des rôles, limites de l'API.
+
+### Structuration de code
+
+- Séparation nette entre point d'entrée, chargeurs, commandes, événements et
+  utilitaires.
+- Convention unique pour 109 commandes, validée au démarrage.
+- Refactorisation à grande échelle menée par la mesure : empreinte des blocs
+  dupliqués, migration automatisée, vérification par rechargement complet.
+- Suppression de code mort identifié méthodiquement — 171 imports inutilisés
+  détectés par analyse statique, et non à l'œil.
+
+### Base de données
+
+- Conception d'un schéma relationnel de 34 tables.
+- Requêtes paramétrées systématiques, qui écartent l'injection SQL.
+- Migrations de schéma idempotentes, rejouables à chaque démarrage.
+
+### Sécurité et bonnes pratiques
+
+- Secrets hors du dépôt, historique git vérifié.
+- Contrôle d'accès à cinq niveaux, appliqué à toutes les commandes sans exception.
+- Journal d'audit des commandes sensibles, **tentatives refusées comprises** — la
+  trace d'un accès refusé est souvent plus utile que celle d'un accès autorisé.
+- Démarrage qui refuse de continuer avec un message explicite plutôt que de
+  planter, lorsqu'une valeur obligatoire manque.
+
+### Outillage
+
+- Git : branches, commits atomiques, lecture d'un diff de 8 000 lignes.
+- Diagnostic de comportements spécifiques à une plateforme — chemins Windows,
+  sensibilité à la casse, fins de ligne.
+- Documentation destinée à quelqu'un qui découvre le projet.
 
 ## Prérequis
 
@@ -161,38 +418,6 @@ permissions.
 
 Sur une image Debian x64 standard, `sqlite3` télécharge un binaire déjà compilé et
 ne nécessite aucun outil de compilation.
-
-## Architecture
-
-`index.js` est **le point d'entrée**. C'est le seul fichier à exécuter. Il
-construit le client, branche les gestionnaires, puis se connecte — dans cet
-ordre, pour qu'aucun événement n'arrive avant que ses écouteurs soient posés.
-
-`command.template.js` n'est **pas** un point d'entrée et n'est jamais chargé par
-le bot. C'est un gabarit à copier pour créer une nouvelle commande. Il portait
-auparavant le nom `base.js`, qui laissait croire à un second démarrage possible.
-
-```
-index.js               point d'entrée unique
-command.template.js    gabarit de commande, jamais chargé
-Commands/              commandes à préfixe, un dossier par catégorie
-SlashCommands/         commandes slash
-Events/                écouteurs d'événements Discord
-Handler/               chargeurs et branchements
-Utils/                 code partagé : permissions, panneaux, présence, audit
-Games/                 logique du jeu snake
-```
-
-### Handler
-
-| Fichier | Rôle |
-| --- | --- |
-| `loader.js` | Parcours récursif des dossiers et import compatible Windows |
-| `Commands.js` | Charge `Commands/`, enregistre noms et alias |
-| `slashCommands.js` | Charge `SlashCommands/` et prépare l'enregistrement Discord |
-| `Events.js` | Branche les écouteurs et capture leurs erreurs |
-| `giveaways.js` | Gestionnaire de tirages et récapitulatif de fin |
-| `anticrash.js` | Journalise les erreurs non capturées, arrêt propre sur SIGINT |
 
 ## Convention de commande
 
@@ -394,6 +619,7 @@ Les paramètres entre chevrons sont obligatoires, ceux entre crochets facultatif
 | Commande | Rôle |
 | --- | --- |
 | `/vouch` | Permet de vouch |
+
 ## Licence
 
 MIT — voir [LICENSE](LICENSE).

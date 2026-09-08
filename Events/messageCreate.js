@@ -189,6 +189,15 @@ const antispam = async (message) => {
 	);
 };
 
+/**
+ * Repartiteur de commandes.
+ *
+ * Deux entrees possibles : une mention du bot, ou le prefixe configure. Dans les
+ * deux cas le premier mot devient le nom de commande, le reste les arguments.
+ *
+ * `bot.commands` contient a la fois les noms canoniques et les alias, tous
+ * pointant vers le meme objet : une seule lecture suffit pour resoudre les deux.
+ */
 const handleCommands = async (message, bot, config) => {
 	const prefixPing = () => message.reply({
 		content: `Mon préfixe est \`${config.prefix}\`.`,

@@ -1,3 +1,19 @@
+/**
+ * Controle d'acces aux commandes.
+ *
+ * Cinq niveaux testes dans l'ordre, le premier qui repond oui autorise :
+ *   1. owners declares dans la configuration      -> acces total, non revocable en jeu
+ *   2. mode public actif ET commande marquee      -> ouverture a tout le serveur
+ *   3. utilisateur present dans la whitelist      -> contourne les niveaux
+ *   4. owners ajoutes en base par +setowner       -> equivalents aux premiers
+ *   5. niveaux 1 a 12 attribues aux roles         -> le mecanisme courant
+ *
+ * Le niveau 5 croise deux tables : `permissions` associe un role a un niveau,
+ * `cmdperm` associe une commande a ce meme niveau. Un membre passe si l'un de
+ * ses roles porte un niveau auquel la commande est rattachee.
+ *
+ * Ce module a remplace 89 copies identiques de cette logique, une par commande.
+ */
 import db from '../Events/loadDatabase.js';
 
 export async function checkPerm(message, commandName, config) {

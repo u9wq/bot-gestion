@@ -1,3 +1,15 @@
+/**
+ * Construction des panneaux affiches par le bot.
+ *
+ * Les messages utilisent les Components V2 de Discord plutot que les embeds
+ * classiques. La difference tient a la structure : dans un embed, les boutons
+ * vivent dans une ligne separee, sous le cadre. Dans un conteneur, ils sont des
+ * enfants du cadre lui-meme, au meme titre que le texte ou les separateurs.
+ *
+ * Contrainte a connaitre : le drapeau MessageFlags.IsComponentsV2 interdit
+ * `content` et `embeds` dans le meme message. Les mentions doivent donc etre
+ * placees dans un bloc de texte, avec un `allowedMentions` explicite.
+ */
 import {
 	ContainerBuilder,
 	SeparatorSpacingSize,

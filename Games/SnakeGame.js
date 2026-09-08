@@ -54,6 +54,8 @@ class SnakeGame {
 			return str;
 		};
 
+		// Sert deux fois : detecter une collision, et garantir qu'une nouvelle
+		// pomme n'apparait jamais sous le serpent.
 		const isLocInSnake = (pos) => {
 			return snake.find(sPos => sPos.x === pos.x && sPos.y === pos.y);
 		};
@@ -69,7 +71,7 @@ class SnakeGame {
 			this.apple = newApplePos;
 		};
 
-		const createEmbed = (title, config) => {
+		const createEmbed = (title) => {
 			return new EmbedBuilder()
 				.setColor(this.config.color)
 				.setTitle(`${title} - ${this.message.author.username}`)
@@ -91,8 +93,10 @@ class SnakeGame {
 				new ButtonBuilder().setStyle(ButtonStyle.Primary).setEmoji(this.rightButton).setCustomId('right')
 			);
 
+		// Le corps de la partie vit dans ce callback : `gameMessage` est la seule
+		// reference vers le message a editer a chaque deplacement.
 		this.message.channel.send({
-			embeds: [createEmbed("Jeu du Serpent", config)],
+			embeds: [createEmbed("Jeu du Serpent")],
 			components: this.buttons ? [row1, row2] : []
 		}).then(gameMessage => {
 
@@ -108,7 +112,9 @@ class SnakeGame {
 						errors: ['time']
 					})
 						.then(interaction => {
-							interaction.deferUpdate();
+							// Accuse reception du clic : sans cela Discord affiche
+							// "L'interaction a echoue" apres trois secondes.
+							interaction.deferUpdate().catch(() => { });
 							moveSnake(interaction.customId);
 						})
 						.catch(() => gameOver("Vous n'avez pas réagi à temps !"));
@@ -128,6 +134,8 @@ class SnakeGame {
 			};
 
 			const moveSnake = (direction) => {
+				// Le plateau est torique : sortir par la droite fait reapparaitre
+				// a gauche, d'ou les modulos ci-dessous.
 				const snakeHead = snake[0];
 				const nextPos = { x: snakeHead.x, y: snakeHead.y };
 
@@ -164,11 +172,14 @@ class SnakeGame {
 				gameMessage.edit({
 					embeds: [createEmbed("Jeu du Serpent")],
 					components: this.buttons ? [row1, row2] : []
-				});
+				}).catch(() => { });
+
 				waitForInput();
 			};
 
-			const gameOver = (reason, config) => {
+			// Fin de partie : on retire les boutons pour que la grille reste lisible
+			// mais ne soit plus jouable.
+			const gameOver = (reason) => {
 				gameMessage.edit({
 					embeds: [new EmbedBuilder()
 						.setColor(this.config.color)
@@ -177,10 +188,12 @@ class SnakeGame {
 						.setTimestamp()
 					],
 					components: []
-				});
+				}).catch(() => { });
 			};
 
 			waitForInput();
+		}).catch((error) => {
+			console.error('[SNAKE] impossible de demarrer la partie :', error.message);
 		});
 	}
 }
