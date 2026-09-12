@@ -1,40 +1,46 @@
-import db from "#core/db.js";
+import db from '#core/db.js';
 import { denyIfNoPerm } from '#core/perms.js';
 import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'setjoin',
-	helpname: 'setjoin <salon/off> <message>',
-	description: 'Permet de configurer un message de bienvenue',
-	help: 'setjoin <salon/off> <message>\nVoir la commande variable',
+	helpname: 'setjoin <#salon> <message> | off',
+	description: 'Configure le message de bienvenue',
+	help: "setjoin <#salon> <message>\nExemple : setjoin #bienvenue Bienvenue {user} sur {guild} !\nVariables disponibles : +variable. Désactiver : setjoin off.",
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
-		const arg = message.content.trim().split(/ +/g);
+		const usage = () => send(message.channel, notice(
+			`Usage : \`${config.prefix}setjoin <#salon> <message>\`\nExemple : \`${config.prefix}setjoin #bienvenue Bienvenue {user} sur {guild} !\`\n-# Variables : \`${config.prefix}variable\` · désactiver : \`${config.prefix}setjoin off\``,
+			config.color
+		));
 
-		if (arg[1].toLowerCase() === "off") {
-			db.run(`UPDATE joinsettings SET channel = ?, message = ? WHERE guildId = ?`, ['off', '', message.guild.id], function (err) {
-				if (err) return send(message.channel, notice("Erreur lors de la désactivation ou est-ce déjà désactivé ?", config.color));
-				return send(message.channel, notice("Le message de bienvenue a bien été désactivé.", config.color));
+		// Sans argument, l'ancienne version plantait sur args[1].toLowerCase().
+		if (!args[0]) return usage();
+
+		if (args[0].toLowerCase() === 'off') {
+			return db.run('DELETE FROM joinsettings WHERE guildId = ?', [message.guild.id], (err) => {
+				send(message.channel, notice(err ? "Le message de bienvenue n'a pas pu être désactivé." : 'Message de bienvenue désactivé.', config.color));
 			});
 		}
 
-		const channelId = arg[1].replace("<#", "").replace(">", "");
-		const joinChannel = message.guild.channels.cache.get(channelId);
-		if (!joinChannel || joinChannel.type !== 0) {
-			return send(message.channel, notice("Le salon doit etre un salon textuel.", config.color));
-		}
+		const salon = message.guild.channels.cache.get(args[0].replace(/[<#>]/g, ''));
+		const texte = args.slice(1).join(' ').trim();
 
-		const joinMsg = arg.slice(2).join(" ");
+		if (!salon?.isTextBased() || !texte) return usage();
 
-		db.get('SELECT channel FROM joinsettings WHERE guildId = ?', [message.guild.id], (err, row) => {
-			if (err) return send(message.channel, notice("Erreur SQL.", config.color));
-			if (!row) {
-				db.run('INSERT INTO joinsettings (guildId, channel, message) VALUES (?, ?, ?)', [message.guild.id, channelId, joinMsg]);
-			} else {
-				db.run('UPDATE joinsettings SET channel = ?, message = ? WHERE guildId = ?', [channelId, joinMsg, message.guild.id]);
-			}
-			send(message.channel, notice(`Le salon de bienvenue a bien été configuré.`, config.color));
+		db.run('INSERT OR REPLACE INTO joinsettings (guildId, channel, message) VALUES (?, ?, ?)', [message.guild.id, salon.id, texte], (err) => {
+			if (err) return send(message.channel, notice("Le message de bienvenue n'a pas pu être enregistré.", config.color));
+
+			const apercu = texte
+				.replace(/{user}/g, `<@${message.author.id}>`)
+				.replace(/{user.name}/g, message.author.username)
+				.replace(/{user.tag}/g, message.author.tag)
+				.replace(/{user.id}/g, message.author.id)
+				.replace(/{guild}/g, message.guild.name)
+				.replace(/{guild.memberCount}/g, String(message.guild.memberCount));
+
+			send(message.channel, notice(`Message de bienvenue configuré dans <#${salon.id}>.\n**Aperçu :**\n${apercu}`, config.color), { allowedMentions: { parse: [] } });
 		});
 	},
-}
+};

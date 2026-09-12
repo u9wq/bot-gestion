@@ -1,38 +1,28 @@
 import db from '#core/db.js';
 import { ChannelType } from 'discord.js';
 
-const lastUpdate = new Map();
-const COOLDOWN = 10 * 60 * 1000;
+const derniereMaj = new Map();
 
-export async function updateStats(guild) {
-    const now = Date.now();
-    if (now - (lastUpdate.get(guild.id) || 0) < COOLDOWN) return;
-    lastUpdate.set(guild.id, now);
+// Discord n'autorise que deux renommages de salon par tranche de dix minutes.
+const INTERVALLE = 10 * 60 * 1000;
 
-    db.get('SELECT * FROM stats WHERE guildId = ?', [guild.id], async (err, row) => {
-        if (err || !row) return;
+export async function updateStats(guild, { force = false } = {}) {
+	const maintenant = Date.now();
+	if (!force && maintenant - (derniereMaj.get(guild.id) || 0) < INTERVALLE) return;
+	derniereMaj.set(guild.id, maintenant);
 
-        if (row.memberCh) {
-            const ch = guild.channels.cache.get(row.memberCh);
-            if (ch) await ch.setName(`👥・Membre : ${guild.memberCount}`).catch(() => {});
-        }
-        if (row.onlineCh) {
-            const ch = guild.channels.cache.get(row.onlineCh);
-            if (ch) {
-                const count = guild.members.cache.filter(
-                    m => !m.user.bot && m.presence?.status && m.presence.status !== 'offline'
-                ).size;
-                await ch.setName(`🌐・En ligne : ${count}`).catch(() => {});
-            }
-        }
-        if (row.vocalCh) {
-            const ch = guild.channels.cache.get(row.vocalCh);
-            if (ch) {
-                const count = guild.channels.cache
-                    .filter(c => c.type === ChannelType.GuildVoice && c.id !== row.vocalCh && c.id !== row.onlineCh && c.id !== row.memberCh)
-                    .reduce((a, c) => a + (c.members?.filter(m => !m.user.bot).size || 0), 0);
-                await ch.setName(`🔉・En vocal : ${count}`).catch(() => {});
-            }
-        }
-    });
+	const row = await new Promise((resolve) => db.get('SELECT * FROM stats WHERE guildId = ?', [guild.id], (err, r) => resolve(err ? null : r)));
+	if (!row) return;
+
+	const renommer = async (id, nom) => {
+		const salon = guild.channels.cache.get(id);
+		if (salon && salon.name !== nom) await salon.setName(nom).catch(() => { });
+	};
+
+	const enLigne = guild.members.cache.filter((m) => !m.user.bot && m.presence && m.presence.status !== 'offline').size;
+	const enVocal = guild.voiceStates.cache.filter((v) => v.channelId && !v.member?.user.bot).size;
+
+	await renommer(row.memberCh, `👥・Membres : ${guild.memberCount}`);
+	await renommer(row.onlineCh, `🌐・En ligne : ${enLigne}`);
+	await renommer(row.vocalCh, `🔉・En vocal : ${enVocal}`);
 }

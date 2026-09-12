@@ -1,28 +1,23 @@
-import Discord from "discord.js"
-import config from '#core/config.js';
-import sendLog from "./sendlog.js";
+import { EmbedBuilder } from 'discord.js';
+import sendLog from './sendlog.js';
+import { resolveColor } from '#core/ui.js';
+
+const bloc = (texte) => texte ? `\`\`\`\n${texte.replace(/```/g, 'ʼʼʼ').slice(0, 1800)}\n\`\`\`` : '_vide_';
 
 export default {
 	name: 'messageUpdate',
-	async execute(oldMessage, newMessage, bot) {
-		if (oldMessage.partial || newMessage.partial) return;
-		if (oldMessage.content === newMessage.content) return;
+	async execute(oldMessage, newMessage, bot, config) {
+		if (oldMessage.partial || newMessage.partial || !newMessage.guild) return;
+		if (newMessage.author?.bot || oldMessage.content === newMessage.content) return;
 
-		const embed = new Discord.EmbedBuilder()
-			.setColor(config.color)
-			.setTitle('Message modifié')
-			.setAuthor({
-				name: oldMessage.author?.tag || ' ',
-				iconURL: oldMessage.author?.displayAvatarURL() || ''
-			})
-			.setDescription(
-				`**Auteur :** <@${oldMessage.author?.id || ' '}> (${oldMessage.author?.id || ' '})\n` +
-				`**Salon :** <#${oldMessage.channel.id}>\n` +
-				`**Avant :**\n${oldMessage.content ? `\`\`\`\n${oldMessage.content}\n\`\`\`` : ' '}\n` +
-				`**Après :**\n${newMessage.content ? `\`\`\`\n${newMessage.content}\n\`\`\`` : ' '}`
-			)
+		// Contenus tronqués : au-delà de 4096 caractères, Discord refusait
+		// l'embed et la modification d'un long message n'était pas journalisée.
+		const embed = new EmbedBuilder()
+			.setColor(resolveColor(config?.color))
+			.setAuthor({ name: newMessage.author?.tag ?? 'Inconnu', iconURL: newMessage.author?.displayAvatarURL() })
+			.setDescription(`Message de <@${newMessage.author?.id}> modifié dans <#${newMessage.channel.id}> · [voir](${newMessage.url})\n**Avant**\n${bloc(oldMessage.content)}\n**Après**\n${bloc(newMessage.content)}`)
 			.setTimestamp();
 
-		sendLog(oldMessage.guild, embed, 'messagelog');
+		sendLog(newMessage.guild, embed, 'messagelog');
 	},
 };

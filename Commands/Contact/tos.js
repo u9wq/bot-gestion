@@ -18,8 +18,7 @@ export const command = {
 		});
 
 		if (!isTicket) {
-			return send(message.channel, notice('Cette commande ne peut être utilisée que dans un ticket.', config.color))
-				.then(m => setTimeout(() => m.delete().catch(() => { }), 3000));
+			return send(message.channel, notice('Cette commande se tape dans un ticket.', config.color));
 		}
 
 		if (message.guild.members.me.permissionsIn(message.channel).has('ManageMessages')) {

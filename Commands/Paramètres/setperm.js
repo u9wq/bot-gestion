@@ -1,50 +1,34 @@
-import db from "#core/db.js";
+import db from '#core/db.js';
 import { denyIfNoPerm } from '#core/perms.js';
 import { notice, send } from '#core/ui.js';
+import { roleCible } from '#core/cibles.js';
 
 export const command = {
 	name: 'setperm',
-	helpname: 'setperm [perms] [role]',
-	description: "Permet d'ajouter une permission à un rôle",
-	help: 'setperm [perms] [role]',
+	helpname: 'setperm <niveau> <@rôle/id>',
+	description: 'Donne un niveau de permission à un rôle',
+	help: "setperm <niveau 1-12> <@rôle/id>\nExemple : setperm 1 @Modérateur\nPuis rattache des commandes au niveau avec +setcommand. Un rôle peut avoir plusieurs niveaux.",
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
+		const niveau = parseInt(args[0], 10);
+		const role = roleCible(message, args[1]);
 
-		if (!args[0] || !args[1]) {
-			return send(message.channel, notice('Usage : `' + config.prefix + 'setperm [perms] [role]`', config.color));
+		if (!Number.isInteger(niveau) || niveau < 1 || niveau > 12 || !role) {
+			return send(message.channel, notice(`Usage : \`${config.prefix}setperm <niveau 1-12> <@rôle/id>\`\nExemple : \`${config.prefix}setperm 1 @Modérateur\``, config.color));
 		}
 
-		const permLevel = parseInt(args[0], 10);
-		if (isNaN(permLevel) || permLevel < 1 || permLevel > 12) {
-			return send(message.channel, notice('Le niveau doit être un nombre entre 1 et 12.', config.color));
-		}
-
-		const role = message.guild.roles.cache.get(args[1].replace(/[<@&>]/g, ''));
-		if (!role) {
-			return send(message.channel, notice('Rôle invalide ou introuvable.', config.color));
-		}
-
-		db.get('SELECT * FROM permissions WHERE id = ? AND guild = ?', [role.id, message.guild.id], (err, row) => {
-			if (err) {
-				console.error("Erreur lors de la vérification des permissions dans la base de données :", err);
-				return;
-			}
-
-			if (row) {
-				return send(message.channel, notice('Ce rôle a déjà ce niveau de permission.', config.color));
-			}
-
-			db.run(`INSERT INTO permissions (perm, id, guild) VALUES (?, ?, ?)`,
-				[permLevel, role.id, message.guild.id],
-				(err) => {
-					if (err) {
-						console.error("Erreur lors de l'ajout du rôle dans la base de données :", err);
-						return;
-					}
-					send(message.channel, notice(`Le rôle \`${role.name}\` est maintenant lié à la permission \`${permLevel}\`.`, config.color));
-				}
-			);
+		// L'ancienne vérification cherchait le rôle sans le niveau : un rôle qui
+		// avait déjà le niveau 1 ne pouvait plus recevoir le niveau 2, avec le
+		// message trompeur « déjà ce niveau ».
+		db.run('INSERT OR IGNORE INTO permissions (perm, id, guild) VALUES (?, ?, ?)', [niveau, role.id, message.guild.id], function (err) {
+			if (err) return send(message.channel, notice("Le niveau n'a pas pu être enregistré.", config.color));
+			send(message.channel, notice(
+				this.changes === 0
+					? `${role} a déjà le niveau ${niveau}.`
+					: `${role} a maintenant le niveau ${niveau}.\n-# Commandes de ce niveau : \`${config.prefix}perms\` · en ajouter : \`${config.prefix}setcommand ${niveau} <commandes>\``,
+				config.color
+			), { allowedMentions: { parse: [] } });
 		});
 	},
-}
+};

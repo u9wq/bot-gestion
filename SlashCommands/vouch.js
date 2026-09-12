@@ -6,16 +6,10 @@ import { panel, notice, send, reply, accentFor, footerText } from '#core/ui.js';
 /**
  * Commande ouverte a tout le serveur : c'est le client qui laisse l'avis, pas
  * le staff. Elle n'est donc pas passee par checkPerm, qui refuserait par
- * defaut. Les garde-fous sont ailleurs : blacklist, delai entre deux avis, et
+ * defaut. Les garde-fous sont ailleurs : un delai entre deux avis, et
  * un compteur incremente en une seule requete pour que deux avis simultanes ne
  * recoivent pas le meme numero.
  */
-
-function estBlacklist(userId) {
-	return new Promise((resolve) => {
-		db.get('SELECT id FROM blacklist WHERE id = ?', [userId], (err, row) => resolve(!!row));
-	});
-}
 
 function dernierAvis(userId, guildId) {
 	return new Promise((resolve) => {
@@ -48,7 +42,7 @@ function numeroSuivant(guildId) {
 
 export const command = {
 	name: 'vouch',
-	description: 'Permet de vouch',
+	description: 'Laisser un avis sur un service',
 	dm_permission: false,
 	options: [
 		{
@@ -93,10 +87,6 @@ export const command = {
 			const note = interaction.options.getString('note');
 			const guildId = interaction.guild.id;
 			const userId = interaction.user.id;
-
-			if (await estBlacklist(userId)) {
-				return repondre(notice("Tu ne peux pas laisser d'avis sur ce serveur.", accent), true);
-			}
 
 			// Le staff n'est pas soumis au delai : il doit pouvoir verifier le
 			// rendu apres chaque changement de couleur ou de banniere.

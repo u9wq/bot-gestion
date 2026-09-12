@@ -1,35 +1,33 @@
-import * as Discord from "discord.js";
-import { EmbedBuilder } from "discord.js";
-import config from '#core/config.js';
-import sendLog from "../../Events/sendlog.js";
 import { denyIfNoPerm } from '#core/perms.js';
 import { notice, send } from '#core/ui.js';
+import { extraireId } from '#core/cibles.js';
+import { journaliser } from '../../Utils/moderation.js';
 
 export const command = {
 	name: 'unban',
 	helpname: 'unban <id>',
-	description: "Permet de unban",
+	description: "Lève le bannissement d'une personne",
 	help: 'unban <id>',
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
-		const userId = args[0];
-		if (!userId) {
-			return send(message.channel, notice("Veuillez fournir l'ID de l'utilisateurs.", config.color));
+		const id = extraireId(args[0]);
+		if (!id) {
+			return send(message.channel, notice(`Usage : \`${config.prefix}unban <id>\``, config.color));
+		}
+
+		const ban = await message.guild.bans.fetch(id).catch(() => null);
+		if (!ban) {
+			return send(message.channel, notice(`<@${id}> n'est pas banni.`, config.color), { allowedMentions: { parse: [] } });
 		}
 
 		try {
-			await message.guild.members.unban(userId);
-			send(message.channel, notice(`<@${userId}> a été unban.`, config.color));
-			const embed = new Discord.EmbedBuilder()
-				.setColor(config.color)
-				.setDescription(`<@${message.author.id}> a débanni <@${userId}> (${userId})`)
-				.setTimestamp();
-
-			sendLog(message.guild, embed, 'modlog');
+			await message.guild.bans.remove(id, `Par ${message.author.tag}`);
 		} catch (error) {
-			console.error('Erreur lors du débannissement :', error);
-			return send(message.channel, notice("L'utilisateur n'est pas banni.", config.color));
+			return send(message.channel, notice(`Débannissement impossible : ${error.message}`, config.color));
 		}
+
+		send(message.channel, notice(`${ban.user.tag} a été débanni.`, config.color));
+		journaliser(message.guild, config, `<@${message.author.id}> a débanni <@${id}> (${id})`);
 	},
-}
+};

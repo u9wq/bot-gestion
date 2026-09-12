@@ -25,6 +25,6 @@ export const command = {
 			.setDescription(`*Membres :* **${total}** \n*En ligne :* **${online}** \n*En vocal :* **${vocal}**  \n*Boost :* **${boost}**`)
 
 		await message.channel.send({ embeds: [embed] });
-		await message.delete();
+		await message.delete().catch(() => { });
 	},
 }

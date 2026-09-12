@@ -1,42 +1,30 @@
-import * as Discord from "discord.js";
-import db from "#core/db.js";
-import { EmbedBuilder } from "discord.js";
-import config from '#core/config.js';
-import sendLog from "../../Events/sendlog.js";
+import db from '#core/db.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 import { archiverTicket } from '#core/transcript.js';
+import { journaliser } from '../../Utils/moderation.js';
+import { estTicket } from '../../Utils/ticket.js';
 
 export const command = {
 	name: 'close',
 	helpname: 'close',
-	description: 'Permet de close le ticket',
-	help: 'close',
+	description: 'Ferme le ticket et archive la conversation',
+	help: "close\nÀ taper dans le ticket. La conversation est envoyée en fichier dans les logs ticket avant la suppression du salon.",
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
+		if (!(await estTicket(message.channel.id))) {
+			return send(message.channel, notice("Ce salon n'est pas un ticket.", config.color));
+		}
 
-		db.get('SELECT channelId FROM ticketchannel WHERE channelId = ?', [message.channel.id], async (err, row) => {
-			if (err) return console.error(err);
-			if (!row) return;
+		await send(message.channel, notice('Fermeture du ticket, archivage de la conversation…', config.color));
 
-			const channelName = message.channel.name;
+		// Même archivage que le bouton : la conversation part dans les logs
+		// avant que le salon ne disparaisse.
+		const archive = await archiverTicket(message.channel, message.author, config);
 
-			db.run('DELETE FROM ticketchannel WHERE channelId = ?', [message.channel.id], (err2) => {
-				if (err2) console.error(err2);
-			});
-
-			const embed = new Discord.EmbedBuilder()
-				.setColor(config.color)
-				.setDescription(`<@${message.author.id}> a fermé le ticket ${channelName}`)
-				.setTimestamp();
-
-			sendLog(message.guild, embed, 'ticketlog');
-
-			// Meme archivage que le bouton : la conversation part dans les logs
-			// avant que le salon ne disparaisse.
-			await archiverTicket(message.channel, message.author, config);
-
-			message.channel.delete().catch(() => { });
-		});
+		journaliser(message.guild, config, `<@${message.author.id}> a fermé le ticket ${message.channel.name}${archive.ok ? '' : ' · archivage impossible'}`, 'ticketlog');
+		db.run('DELETE FROM ticketchannel WHERE channelId = ?', [message.channel.id]);
+		await message.channel.delete(`Fermé par ${message.author.tag}`).catch(() => { });
 	},
-}
+};

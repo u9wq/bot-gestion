@@ -1,6 +1,6 @@
 import { EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder, MessageFlags } from 'discord.js';
 import config from '#core/config.js';
-import { checkPerm } from '#core/perms.js';
+import { checkPerm, denyIfNoPerm } from '#core/perms.js';
 import { libellesActifs } from '#core/modules.js';
 import { footerEmbed } from '#core/ui.js';
 
@@ -117,13 +117,7 @@ export const command = {
 	help: 'help',
 	run: async (bot, message, args) => {
 
-		if (!(await checkPerm(message, command.name, config))) {
-			const noacces = new EmbedBuilder()
-				.setDescription("Vous n'avez pas la permission d'utiliser cette commande")
-				.setColor(config.color);
-			return message.reply({ embeds: [noacces], allowedMentions: { repliedUser: true } })
-				.then(m => setTimeout(() => m.delete().catch(() => { }), 2000));
-		}
+		if (await denyIfNoPerm(message, command.name, config)) return;
 
 		const piedDePage = await footerEmbed(message.guild, config);
 
@@ -140,13 +134,18 @@ export const command = {
 				return message.reply({ embeds: [notFoundEmbed], allowedMentions: { repliedUser: false } });
 			}
 
+			// La première ligne de `help` est la syntaxe, les suivantes l'expliquent.
+			// Tout était placé dans un seul bloc de code, explications comprises.
+			const [syntaxe, ...details] = String(cmd.help || cmd.helpname || cmd.name).split('\n');
+
 			const embed = new EmbedBuilder()
-				.setTitle(`${cmd.name}`)
-				.setDescription(cmd.description || 'Aucune description')
-				.addFields(
-					{ name: 'Utilisation', value: `\`${config.prefix}${cmd.help}\`` },
-					{ name: 'Alias', value: cmd.aliases?.length ? cmd.aliases.join(', ') : '  ' }
-				)
+				.setTitle(`${config.prefix}${cmd.name}`)
+				.setDescription([
+					cmd.description || '',
+					`\n**Utilisation**\n\`${config.prefix}${syntaxe}\``,
+					details.length ? details.join('\n') : null,
+					cmd.aliases?.length ? `\n-# Alias : ${cmd.aliases.map((a) => `\`${a}\``).join(', ')}` : null
+				].filter((l) => l !== null).join('\n'))
 				.setColor(config.color)
 				.setFooter(piedDePage);
 

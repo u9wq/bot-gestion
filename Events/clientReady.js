@@ -1,6 +1,8 @@
 import { updateStats } from './updateStats.js';
 import { applyPresence } from '../Utils/presence.js';
 import { inviteCache } from './guildMemberAdd.js';
+import { nettoyerVocauxTemporaires } from './voiceStateUpdate.js';
+import { reprendreVmutes } from '../Utils/moderation.js';
 
 const INTERVALLE_STATS = 60 * 1000;
 
@@ -39,6 +41,11 @@ export default {
 				// Le bot n'a pas la permission de lire les invitations : on ignore.
 			}
 		}
+
+		// Tâches laissées en suspens par un redémarrage : mutes vocaux à lever
+		// et vocaux temporaires restés vides pendant l'arrêt.
+		reprendreVmutes(client);
+		nettoyerVocauxTemporaires(client);
 
 		setInterval(() => {
 			for (const guild of client.guilds.cache.values()) {

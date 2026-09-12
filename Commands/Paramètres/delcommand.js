@@ -1,57 +1,40 @@
-import db from "#core/db.js";
+import db from '#core/db.js';
 import { denyIfNoPerm } from '#core/perms.js';
 import { notice, send } from '#core/ui.js';
+import { lireNiveauxEtCommandes } from './setcommand.js';
 
 export const command = {
 	name: 'delcommand',
-	helpname: 'delcommand [perms] [commande]',
+	helpname: 'delcommand <niveau> <commandes>',
 	aliases: ['delcmd', 'delcommande'],
-	description: "Permet de retirer une commande d'une ou plusieurs permissions",
-	help: 'delcommand [perms] [commande]',
+	description: "Détache des commandes d'un niveau de permission",
+	help: 'delcommand <niveau> <commandes>\nExemple : delcommand 1 ban,kick',
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
+		const { niveaux, commandes, inconnues } = lireNiveauxEtCommandes(bot, args);
 
-		if (!args[0] || args.length < 2) {
-			return send(message.channel, notice('Usage : `' + config.prefix + 'delcommand [perms] [commande]`', config.color));
+		if (niveaux.length === 0 || commandes.length === 0) {
+			return send(message.channel, notice(
+				(inconnues.length ? `Commande(s) inconnue(s) : ${inconnues.map((c) => `\`${c}\``).join(', ')}\n` : '') +
+				`Usage : \`${config.prefix}delcommand <niveau> <commandes>\``,
+				config.color
+			));
 		}
 
+		let retirees = 0;
+		await Promise.all(niveaux.flatMap((niveau) => commandes.map((nom) => new Promise((resolve) => {
+			db.run('DELETE FROM cmdperm WHERE perm = ? AND command = ? AND guild = ?', [niveau, nom, message.guild.id], function () {
+				retirees += this?.changes || 0;
+				resolve();
+			});
+		}))));
 
-		const permLevels = args[0]
-			.split(',')
-			.map(level => {
-				const trimmed = level.trim().toLowerCase();
-				if (trimmed === "public") return "public";
-				const num = parseInt(trimmed, 10);
-				if (!isNaN(num) && num >= 1 && num <= 12) return num;
-				return null;
-			})
-			.filter(level => level !== null);
-
-		const commands = args.slice(1).join(' ').split(',').map(cmd => cmd.trim().toLowerCase());
-
-		if (permLevels.length === 0) {
-			return;
-		}
-
-		if (commands.length === 0) {
-			return;
-		}
-
-		for (const permLevel of permLevels) {
-			for (const command of commands) {
-				db.run(
-					`DELETE FROM cmdperm WHERE perm = ? AND command = ? AND guild = ?`,
-					[permLevel, command, message.guild.id],
-					(err) => {
-						if (err) {
-							return;
-						}
-					}
-				);
-			}
-		}
-
-		send(message.channel, notice(`La commande \`${commands.join(', ')}\` a été retirée de la permission \`${permLevels.join(', ')}\`.`, config.color));
+		return send(message.channel, notice(
+			retirees
+				? `${commandes.map((c) => `\`${c}\``).join(', ')} détachée${commandes.length > 1 ? 's' : ''} du niveau ${niveaux.join(', ')}.`
+				: `Aucune de ces commandes n'était rattachée au niveau ${niveaux.join(', ')}.`,
+			config.color
+		));
 	},
-}
+};

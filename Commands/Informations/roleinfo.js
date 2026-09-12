@@ -2,6 +2,7 @@ import { EmbedBuilder, PermissionsBitField } from 'discord.js';
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
 import { footerEmbed, notice, send } from '#core/ui.js';
+import { roleCible } from '#core/cibles.js';
 
 export const command = {
 	name: 'roleinfo',
@@ -13,10 +14,10 @@ export const command = {
 
 		const piedDePage = await footerEmbed(message.guild, config);
 
-		const role = message.mentions.roles.first() || message.guild.roles.cache.get(args[0]);
+		const role = roleCible(message, args[0]);
 
 		if (!role) {
-			return send(message.channel, notice("Le rôle n'existe pas.", config.color));
+			return send(message.channel, notice(`Usage : \`${config.prefix}roleinfo <@rôle/id>\``, config.color));
 		}
 
 		const memberCount = role.members.size;
@@ -31,7 +32,7 @@ export const command = {
 				{ name: 'Mention', value: role.mentionable ? 'Oui' : 'Non', inline: true },
 				{ name: 'Affiché séparément', value: role.hoist ? 'Oui' : 'Non', inline: true },
 				{ name: 'Nombre de membres', value: `${memberCount}`, inline: true },
-				{ name: 'Permissions', value: role.permissions.toArray().map(perm => PermissionsBitField.Flags[perm]).join(', ') || 'Aucune permission', inline: false }
+				{ name: 'Permissions', value: role.permissions.has(PermissionsBitField.Flags.Administrator) ? 'Administrateur (toutes les permissions)' : (role.permissions.toArray().join(', ').slice(0, 1000) || 'Aucune'), inline: false }
 			)
 			.setFooter(piedDePage);
 

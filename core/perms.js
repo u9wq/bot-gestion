@@ -108,7 +108,10 @@ export async function denyIfNoPerm(message, commandName, config) {
 
 	const { notice, send } = await import('#core/ui.js');
 	const msg = await send(message.channel, notice("Vous n'avez pas la permission d'utiliser cette commande", config.color));
-	setTimeout(() => msg.delete().catch(() => { }), 2000);
+	// Effacé pour ne pas encombrer le salon quand un membre essaie une commande
+	// staff, mais laissé assez longtemps pour être lu : deux secondes ne
+	// suffisaient pas.
+	setTimeout(() => msg.delete().catch(() => { }), 6000);
 	return true;
 }
 

@@ -1,39 +1,56 @@
-import config from '#core/config.js';
+import { EmbedBuilder } from 'discord.js';
 import db from '#core/db.js';
-import * as Discord from "discord.js";
 import { denyIfNoPerm } from '#core/perms.js';
+import { footerEmbed } from '#core/ui.js';
 
 export const command = {
 	name: 'perms',
 	helpname: 'perms',
-	description: "Permet de gérer les permissions",
-	help: 'perms',
+	description: 'Affiche les rôles et les commandes rattachés à chaque niveau de permission',
+	help: "perms\nUn rôle reçoit un niveau avec +setperm, une commande est rattachée à un niveau avec +setcommand.",
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
-
-
-
-		db.all('SELECT * FROM permissions WHERE guild = ?', [message.guild.id], async (err, rows) => {
-			if (err) {
-				return;
-			}
-
-			const embed = new Discord.EmbedBuilder()
-				.setTitle('Liste des rôles par permissions')
-				.setColor(config.color);
-
-			for (let i = 1; i <= 12; i++) {
-				const roles = rows.filter(row => row.perm === i).map(row => {
-					const role = message.guild.roles.cache.get(row.id);
-					return role ? `${role} - \`${role.id}\`` : `${row.id}`;
-				});
-				embed.addFields({
-					name: `Permissions ${i}`,
-					value: roles.length > 0 ? roles.join('\n') : ' '
-				});
-			}
-			embed.setImage('https://media.discordapp.net/attachments/1271399515877802049/1284775059705040947/sq2.png?ex=66e7db84&is=66e68a04&hm=e00d6a85d02276604e84836207bfa3970e3d1219c1132254849db3d560656971&=&format=webp&quality=lossless&width=705&height=11');
-			message.reply({ embeds: [embed] });
-		});
+		return afficherPerms(message, config);
 	},
+};
+
+/** Partagé avec +helpall. */
+export async function afficherPerms(message, config) {
+	const lire = (sql) => new Promise((resolve) => db.all(sql, [message.guild.id], (err, rows) => resolve(err ? [] : rows)));
+	const [roles, commandes, publicActif] = await Promise.all([
+		lire('SELECT perm, id FROM permissions WHERE guild = ?'),
+		lire('SELECT perm, command FROM cmdperm WHERE guild = ?'),
+		lire("SELECT statut FROM public WHERE guild = ? AND statut = 'on'")
+	]);
+
+	// Seuls les niveaux utilisés sont affichés : l'ancienne version alignait
+	// douze champs vides et une image dont le lien avait expiré.
+	const niveaux = [...new Set([...roles.map((r) => r.perm), ...commandes.map((c) => c.perm)])]
+		.sort((a, b) => (a === 'public' ? -1 : b === 'public' ? 1 : a - b));
+
+	const embed = new EmbedBuilder()
+		.setTitle('Permissions')
+		.setColor(config.color)
+		.setFooter(await footerEmbed(message.guild, config));
+
+	if (niveaux.length === 0) {
+		embed.setDescription(
+			`Aucun niveau configuré : seuls les owners peuvent utiliser les commandes.\n\n` +
+			`1. \`${config.prefix}setperm 1 @Modérateur\` donne le niveau 1 à un rôle\n` +
+			`2. \`${config.prefix}setcommand 1 ban,kick,mute\` rattache des commandes au niveau 1`
+		);
+	}
+
+	for (const niveau of niveaux.slice(0, 25)) {
+		const lesRoles = roles.filter((r) => r.perm === niveau).map((r) => `<@&${r.id}>`);
+		const lesCommandes = commandes.filter((c) => c.perm === niveau).map((c) => `\`${c.command}\``);
+		const titre = niveau === 'public' ? `Public${publicActif.length ? '' : ' (mode public désactivé)'}` : `Niveau ${niveau}`;
+		const valeur = [
+			niveau === 'public' ? 'Tout le serveur' : (lesRoles.join(' ') || '_aucun rôle_'),
+			lesCommandes.join(', ') || '_aucune commande_'
+		].join('\n');
+		embed.addFields({ name: titre, value: valeur.slice(0, 1024) });
+	}
+
+	return message.reply({ embeds: [embed], allowedMentions: { repliedUser: false, parse: [] } });
 }

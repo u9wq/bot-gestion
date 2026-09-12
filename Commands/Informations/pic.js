@@ -2,6 +2,7 @@ import { EmbedBuilder, ButtonBuilder, ButtonStyle, ActionRowBuilder } from 'disc
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
 import { notice, send } from '#core/ui.js';
+import { utilisateurCible } from '#core/cibles.js';
 
 export const command = {
 	name: 'pic',
@@ -13,7 +14,7 @@ export const command = {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
 
-		let user = message.mentions.users.first() || (args[0] ? await bot.users.fetch(args[0]).catch(() => null) : message.author);
+		const user = args[0] ? await utilisateurCible(message, args[0]) : message.author;
 
 		if (!user) {
 			return send(message.channel, notice("L'utilisateur n'existe pas", config.color));

@@ -1,6 +1,7 @@
 import db from "#core/db.js";
 import { denyIfNoPerm } from '#core/perms.js';
 import { notice, send } from '#core/ui.js';
+import { utilisateurCible } from '#core/cibles.js';
 
 export const command = {
 	name: 'unowner',
@@ -11,9 +12,13 @@ export const command = {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
 
-		const user = message.mentions.users.first() || await bot.users.fetch(args[0]).catch(() => null);
+		const user = await utilisateurCible(message, args[0]);
 		if (!user) {
-			return send(message.channel, notice('Utilisateur introuvable.', config.color));
+			return send(message.channel, notice('Usage : `' + config.prefix + 'unowner <mention/id>`', config.color));
+		}
+
+		if (config.owners?.includes(user.id)) {
+			return send(message.channel, notice(`<@${user.id}> est owner dans config.json : il ne peut pas être retiré en jeu.`, config.color));
 		}
 
 		db.run(`DELETE FROM owner WHERE id = ?`, [user.id], function (err) {

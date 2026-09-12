@@ -1,77 +1,51 @@
-import db from '#core/db.js';
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
+import db from '#core/db.js';
 import { denyIfNoPerm } from '#core/perms.js';
 import { notice, send } from '#core/ui.js';
+import { updateStats } from '../../Events/updateStats.js';
 
 export const command = {
-    name: 'setupstats',
-	help: 'setupstats',
-    helpname: 'setupstats',
-    description: 'Créer les salons de statistiques',
-    run: async (bot, message, args, config) => {
-        if (await denyIfNoPerm(message, command.name, config)) return;
+	name: 'setupstats',
+	helpname: 'setupstats',
+	description: 'Crée des salons qui affichent le nombre de membres, de connectés et de personnes en vocal',
+	help: "setupstats\nLes compteurs se mettent à jour toutes les dix minutes au plus, limite imposée par Discord au renommage des salons. Supprimer : +deletestats.",
+	run: async (bot, message, args, config) => {
+		if (await denyIfNoPerm(message, command.name, config)) return;
 
-        const guild = message.guild;
-        const s = await send(message.channel, notice('Création des salons de statistiques…', config.color));
+		const guild = message.guild;
 
-        try {
-            await guild.members.fetch().catch(() => {});
+		const existant = await new Promise((resolve) => db.get('SELECT * FROM stats WHERE guildId = ?', [guild.id], (err, row) => resolve(row)));
+		if (existant && guild.channels.cache.has(existant.categoryId)) {
+			return send(message.channel, notice(`Les salons de statistiques existent déjà. Pour les recréer : \`${config.prefix}deletestats\` puis \`${config.prefix}setupstats\`.`, config.color));
+		}
 
-            const category = await guild.channels.create({
-                name: '📊 → Statistique',
-	help: 'setupstats',
-                type: ChannelType.GuildCategory,
-            });
+		const permissions = [{
+			id: guild.roles.everyone.id,
+			allow: [PermissionFlagsBits.ViewChannel],
+			deny: [PermissionFlagsBits.Connect]
+		}];
 
-            const perms = [{
-                id: guild.roles.everyone.id,
-                deny: [PermissionFlagsBits.Connect, PermissionFlagsBits.SendMessages],
-                allow: [PermissionFlagsBits.ViewChannel],
-            }];
+		try {
+			const categorie = await guild.channels.create({ name: '📊 Statistiques', type: ChannelType.GuildCategory, position: 0 });
+			const creer = (nom) => guild.channels.create({ name: nom, type: ChannelType.GuildVoice, parent: categorie.id, permissionOverwrites: permissions });
 
-            const memberCh = await guild.channels.create({
-                name: `👥・Membre : ${guild.memberCount}`,
-	help: 'setupstats',
-                type: ChannelType.GuildVoice,
-                parent: category.id,
-                permissionOverwrites: perms,
-            });
+			const membres = await creer(`👥・Membres : ${guild.memberCount}`);
+			const enLigne = await creer('🌐・En ligne : …');
+			const vocal = await creer('🔉・En vocal : …');
 
-            const onlineCount = guild.members.cache.filter(
-                m => !m.user.bot && m.presence?.status && m.presence.status !== 'offline'
-            ).size;
-            const onlineCh = await guild.channels.create({
-                name: `🌐・En ligne : ${onlineCount}`,
-	help: 'setupstats',
-                type: ChannelType.GuildVoice,
-                parent: category.id,
-                permissionOverwrites: perms,
-            });
+			await new Promise((resolve) => db.run(
+				'INSERT OR REPLACE INTO stats (guildId, categoryId, memberCh, onlineCh, vocalCh) VALUES (?, ?, ?, ?, ?)',
+				[guild.id, categorie.id, membres.id, enLigne.id, vocal.id], resolve
+			));
 
-            const vocalCount = guild.channels.cache
-                .filter(c => c.type === ChannelType.GuildVoice && c.parentId === category.id === false)
-                .reduce((a, c) => a + (c.members?.filter(m => !m.user.bot).size || 0), 0);
-            const vocalCh = await guild.channels.create({
-                name: `🔉・En vocal : ${vocalCount}`,
-	help: 'setupstats',
-                type: ChannelType.GuildVoice,
-                parent: category.id,
-                permissionOverwrites: perms,
-            });
+			// Premier calcul immédiat plutôt que d'attendre le prochain passage.
+			await updateStats(guild, { force: true });
 
-            db.get('SELECT guildId FROM stats WHERE guildId = ?', [guild.id], (err, row) => {
-                if (!row) {
-                    db.run('INSERT INTO stats (guildId, categoryId, memberCh, onlineCh, vocalCh) VALUES (?, ?, ?, ?, ?)',
-                        [guild.id, category.id, memberCh.id, onlineCh.id, vocalCh.id]);
-                } else {
-                    db.run('UPDATE stats SET categoryId = ?, memberCh = ?, onlineCh = ?, vocalCh = ? WHERE guildId = ?',
-                        [category.id, memberCh.id, onlineCh.id, vocalCh.id, guild.id]);
-                }
-            });
-
-            s.edit(`Salons de statistiques créés.\nMembres : ${memberCh}\nConnectés : ${onlineCh}\nVocal : ${vocalCh}`);
-        } catch (err) {
-            s.edit(`Erreur : ${err.message}`);
-        }
-    }
+			// L'ancienne version éditait un panneau avec du texte brut, ce que
+			// Discord refuse : la confirmation ne s'affichait jamais.
+			return send(message.channel, notice(`Salons de statistiques créés dans **${categorie.name}**.`, config.color));
+		} catch (error) {
+			return send(message.channel, notice(`Création impossible : ${error.message}`, config.color));
+		}
+	},
 };

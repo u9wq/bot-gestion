@@ -1,64 +1,48 @@
-import * as Discord from "discord.js";
-import { EmbedBuilder } from "discord.js";
-import config from '#core/config.js';
-import sendLog from "../../Events/sendlog.js";
-import ms from "ms";
 import { denyIfNoPerm } from '#core/perms.js';
-import { prevenirMembre } from '../../Utils/sanction.js';
 import { notice, send } from '#core/ui.js';
+import { membreCible, refusSanction } from '#core/cibles.js';
+import { prevenirMembre } from '../../Utils/sanction.js';
+import { enregistrerSanction, journaliser, lireDuree, dureeLisible } from '../../Utils/moderation.js';
+
+const DEFAUT = 40 * 60 * 1000;
+const MAXIMUM = 28 * 24 * 60 * 60 * 1000;
 
 export const command = {
 	name: 'mute',
-	helpname: 'mute <mention/id> [1s/1m/1h/1d]',
-	description: "Mute un membre.",
-	help: 'mute <mention/id> [1s/1m/1h/1d]',
+	helpname: 'mute <mention/id> [durée] [raison]',
+	description: 'Exclut temporairement un membre (il ne peut plus écrire ni parler)',
+	help: 'mute <mention/id> [durée] [raison]\nDurée : 30s, 10m, 2h, 7d… 40 minutes par défaut, 28 jours au maximum.',
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
-		const member = message.mentions.members.first() || await message.guild.members.fetch(args[0]).catch(() => null);
-		if (!member) {
-			return send(message.channel, notice("Utilisateur introuvable.", config.color));
+		if (!args[0]) {
+			return send(message.channel, notice(`Usage : \`${config.prefix}mute <mention/id> [durée] [raison]\`\nExemple : \`${config.prefix}mute @membre 2h spam\``, config.color));
 		}
 
-		if (message.member.roles.highest.position <= member.roles.highest.position) {
-			return send(message.channel, notice("Vous ne pouvez pas mute un membre supérieur à vous.", config.color));
+		const membre = await membreCible(message, args[0]);
+		const refus = await refusSanction(message, membre, config);
+		if (refus) return send(message.channel, notice(refus, config.color));
+
+		// La durée est facultative : si le deuxième mot n'en est pas une, il
+		// fait partie de la raison.
+		let duree = lireDuree(args[1]);
+		const raison = args.slice(duree ? 2 : 1).join(' ') || 'Aucune raison';
+		duree = duree || DEFAUT;
+
+		if (duree > MAXIMUM) {
+			return send(message.channel, notice('Discord limite une exclusion à 28 jours.', config.color));
 		}
 
-		let duration = args[1];
-		let ms;
-		if (!duration) {
-			ms = 40 * 60 * 1000;
-		} else {
-			const match = duration.match(/^(\d+)(s|m|h|d)$/);
-			if (!match) {
-				return send(message.channel, notice("Format du temps invalide. Exemples : 10m, 2h, 1d, 30s", config.color));
-			}
-			const value = parseInt(match[1]);
-			const unit = match[2];
-			switch (unit) {
-				case 's': ms = value * 1000; break;
-				case 'm': ms = value * 60 * 1000; break;
-				case 'h': ms = value * 60 * 60 * 1000; break;
-				case 'd': ms = value * 24 * 60 * 60 * 1000; break;
-				default: ms = 40 * 60 * 1000;
-			}
-			const MAX_MUTE = 40 * 60 * 1000; // 40 minutes
-			if (ms > MAX_MUTE) return send(message.channel, notice("Durée maximale : 40 minutes.", config.color));
-		}
+		await prevenirMembre(membre, message.guild, 'mute', raison, config, dureeLisible(duree));
 
 		try {
-			await prevenirMembre(member, message.guild, 'mute', 'Mute temporaire', config, duration || '40m');
-			await member.timeout(ms);
-			send(message.channel, notice(`<@${member.id}> a été mute pour ${duration ? duration : "40m"}.`, config.color));
-			const embed = new Discord.EmbedBuilder()
-				.setColor(config.color)
-				.setDescription(`<@${message.author.id}> a mute <@${member.id}> (${member.id}) pendant ${duration ? duration : "28j"}.`)
-				.setTimestamp();
-
-			sendLog(message.guild, embed, 'modlog');
+			await membre.timeout(duree, `${raison} · par ${message.author.tag}`);
 		} catch (error) {
-			console.error('Erreur lors du mute :', error);
-			return send(message.channel, notice("Impossible de mute.", config.color));
+			return send(message.channel, notice(`Exclusion impossible : ${error.message}`, config.color));
 		}
+
+		await enregistrerSanction(message.guild.id, membre.id, `${raison} - Mute (${dureeLisible(duree)})`);
+		send(message.channel, notice(`<@${membre.id}> est exclu ${dureeLisible(duree)}. Raison : ${raison}`, config.color), { allowedMentions: { parse: [] } });
+		journaliser(message.guild, config, `<@${message.author.id}> a exclu <@${membre.id}> (${membre.id}) pendant ${dureeLisible(duree)} · ${raison}`);
 	},
-}
+};

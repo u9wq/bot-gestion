@@ -1,49 +1,49 @@
-import db from "#core/db.js";
+import db from '#core/db.js';
 import { denyIfNoPerm } from '#core/perms.js';
 import { invaliderCacheSoutien } from '../../Events/presenceUpdate.js';
 import { notice, send } from '#core/ui.js';
+import { roleCible } from '#core/cibles.js';
 
 export const command = {
 	name: 'soutien',
-	helpname: 'soutien <clear/role> <texte>',
-	description: "Permet de configurer le soutien",
-	help: 'soutien <clear/role> <texte>',
+	helpname: 'soutien <@rôle> <texte> | off',
+	description: 'Donne un rôle aux membres qui affichent un texte dans leur statut',
+	help: "soutien <@rôle> <texte>\nExemple : soutien @Soutien discord.gg/monserveur\nLe rôle est donné tant que le statut personnalisé contient le texte, et retiré sinon. Désactiver : soutien off.",
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
-		if (args[0] && args[0].toLowerCase() === 'clear') {
+		const choix = args[0]?.toLowerCase();
+
+		if (choix === 'off' || choix === 'clear') {
 			invaliderCacheSoutien(message.guild.id);
-			db.run('DELETE FROM soutien WHERE guild = ?', [message.guild.id], (err) => {
-				if (err) return send(message.channel, notice("Une erreur est survenue lors du clear.", config.color));
-				return send(message.channel, notice("Le soutien est désactivé.", config.color));
+			return db.run('DELETE FROM soutien WHERE guild = ?', [message.guild.id], (err) => {
+				send(message.channel, notice(err ? "Le soutien n'a pas pu être désactivé." : 'Soutien désactivé.', config.color));
 			});
-			return;
 		}
 
-		const text = args.slice(1).join(" ");
-		let role = null;
+		const role = roleCible(message, args[0]);
+		const texte = args.slice(1).join(' ').trim();
 
-		if (message.mentions.roles.size > 0) {
-			role = message.mentions.roles.first();
-		} else if (args[0] && message.guild.roles.cache.get(args[0])) {
-			role = message.guild.roles.cache.get(args[0]);
+		// Sans rôle, l'ancienne version plantait sur role.id.
+		if (!role || !texte) {
+			const actuel = await new Promise((resolve) => db.get('SELECT id, texte FROM soutien WHERE guild = ?', [message.guild.id], (err, row) => resolve(row)));
+			return send(message.channel, notice(
+				(actuel ? `Actuellement : <@&${actuel.id}> pour le texte \`${actuel.texte}\`\n` : '') +
+				`Usage : \`${config.prefix}soutien <@rôle> <texte>\` ou \`${config.prefix}soutien off\``,
+				config.color
+			), { allowedMentions: { parse: [] } });
 		}
 
-		db.run(
-			`CREATE TABLE IF NOT EXISTS soutien (guild TEXT PRIMARY KEY, id TEXT, texte TEXT)`,
-			[],
-			(err) => {
-				if (err) return send(message.channel, notice("Une erreur est survenue.", config.color));
-				invaliderCacheSoutien(message.guild.id);
-				db.run(
-					`INSERT OR REPLACE INTO soutien (guild, id, texte) VALUES (?, ?, ?)`,
-					[message.guild.id, role.id, text],
-					(err) => {
-						if (err) return send(message.channel, notice("Une erreur est survenue.", config.color));
-						send(message.channel, notice(`Rôle soutien ${role} - Texte: ${text}`, config.color));
-					}
-				);
-			}
-		);
+		if (!role.editable) {
+			return send(message.channel, notice(`${role} est au-dessus du rôle du bot : place le rôle du bot plus haut.`, config.color), { allowedMentions: { parse: [] } });
+		}
+
+		db.run('INSERT OR REPLACE INTO soutien (guild, id, texte) VALUES (?, ?, ?)', [message.guild.id, role.id, texte], (err) => {
+			invaliderCacheSoutien(message.guild.id);
+			send(message.channel, notice(
+				err ? "Le soutien n'a pas pu être enregistré." : `Les membres dont le statut contient \`${texte}\` recevront ${role}.`,
+				config.color
+			), { allowedMentions: { parse: [] } });
+		});
 	},
-}
+};

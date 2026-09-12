@@ -69,7 +69,7 @@ export const command = {
 						const roles = r.roles ? r.roles.split(',').filter(Boolean).map(id => `<@&${id}>`).join(', ') : 'Aucun';
 						return `**ID \`${r.id}\`** — ${r.label}\nRôles ping automatique : ${roles}`;
 					}).join('\n\n'));
-				message.reply({ embeds: [embed] });
+				message.reply({ embeds: [embed], allowedMentions: { repliedUser: false, parse: [] } });
 			});
 			return;
 		}
@@ -80,7 +80,7 @@ export const command = {
 			db.run('UPDATE ticketsuboptions SET roles = ? WHERE id = ? AND guild = ?', [roleIds.join(','), id, message.guild.id], function (err) {
 				if (err) return send(message.channel, notice('Erreur.', config.color));
 				if (this.changes === 0) return send(message.channel, notice('Sous-catégorie introuvable.', config.color));
-				message.reply(roleIds.length ? `Rôles ping automatique mis à jour (${roleIds.length}).` : 'Rôles ping automatique retirés de cette sous-catégorie.');
+				send(message.channel, notice(roleIds.length ? `Rôles ping automatique mis à jour (${roleIds.length}).` : 'Rôles ping automatique retirés de cette sous-catégorie.', config.color));
 			});
 			return;
 		}
@@ -97,6 +97,16 @@ export const command = {
 			return;
 		}
 
-		send(message.channel, notice(`Sous-commande invalide. Voir \`${config.prefix}help ticketsuboption\`.`, config.color));
+		const p = config.prefix;
+		send(message.channel, notice([
+			'**Sous-choix de tickets**',
+			`Après avoir choisi une catégorie, le membre voit un second menu avec ses sous-choix.`,
+			`\`${p}ticketsuboption add <id parent> <nom> [@rôles]\` crée un sous-choix`,
+			`\`${p}ticketsuboption list <id parent>\` affiche les sous-choix et leur ID`,
+			`\`${p}ticketsuboption setlabel <id> <nom>\` renomme`,
+			`\`${p}ticketsuboption setroles <id> [@rôles]\` change les rôles mentionnés`,
+			`\`${p}ticketsuboption remove <id>\` supprime`,
+			`-# ID des catégories parentes : \`${p}ticketoption list\`.`
+		].join('\n'), config.color));
 	},
 };

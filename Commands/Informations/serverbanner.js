@@ -7,12 +7,14 @@ export const command = {
 	name: 'serverbanner',
 	helpname: 'serverbanner',
 	description: "Affiche la bannière du serveur",
-	help: 'serveurbanner',
+	help: 'serverbanner',
 	run: async (bot, message, args) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
 
-		const banner = message.guild.banner({ dynamic: true, size: 1024 });
+		// guild.banner est une chaîne, pas une fonction : l'appeler faisait planter
+		// la commande à chaque utilisation.
+		const banner = message.guild.bannerURL({ size: 1024 });
 
 		if (banner) {
 			const embed = new EmbedBuilder()

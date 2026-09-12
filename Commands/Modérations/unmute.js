@@ -1,35 +1,31 @@
-import * as Discord from "discord.js";
-import { EmbedBuilder } from "discord.js";
-import config from '#core/config.js';
-import sendLog from "../../Events/sendlog.js";
 import { denyIfNoPerm } from '#core/perms.js';
 import { notice, send } from '#core/ui.js';
+import { membreCible } from '#core/cibles.js';
+import { journaliser } from '../../Utils/moderation.js';
 
 export const command = {
 	name: 'unmute',
 	helpname: 'unmute <mention/id>',
-	description: "Retire le timeout d'un membre.",
+	description: "Lève l'exclusion temporaire d'un membre",
 	help: 'unmute <mention/id>',
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
-		const member = message.mentions.members.first() || await message.guild.members.fetch(args[0]).catch(() => null);
-		if (!member) {
-			return send(message.channel, notice("Utilisateur introuvable.", config.color));
+		const membre = await membreCible(message, args[0]);
+		if (!membre) {
+			return send(message.channel, notice(`Usage : \`${config.prefix}unmute <mention/id>\``, config.color));
+		}
+		if (!membre.isCommunicationDisabled()) {
+			return send(message.channel, notice(`<@${membre.id}> n'est pas exclu.`, config.color), { allowedMentions: { parse: [] } });
 		}
 
 		try {
-			await member.timeout(null);
-			send(message.channel, notice(`<@${member.id}> a été unmute.`, config.color));
-			const embed = new Discord.EmbedBuilder()
-				.setColor(config.color)
-				.setDescription(`<@${message.author.id}> a unmute <@${member.id}> (${member.id})`)
-				.setTimestamp();
-
-			sendLog(message.guild, embed, 'modlog');
+			await membre.timeout(null, `Par ${message.author.tag}`);
 		} catch (error) {
-			console.error('Erreur lors du unmute :', error);
-			return send(message.channel, notice("Impossible de unmute.", config.color));
+			return send(message.channel, notice(`Impossible de lever l'exclusion : ${error.message}`, config.color));
 		}
+
+		send(message.channel, notice(`<@${membre.id}> peut de nouveau écrire et parler.`, config.color), { allowedMentions: { parse: [] } });
+		journaliser(message.guild, config, `<@${message.author.id}> a levé l'exclusion de <@${membre.id}> (${membre.id})`);
 	},
-}
+};

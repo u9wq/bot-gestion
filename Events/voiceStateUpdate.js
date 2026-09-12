@@ -1,137 +1,86 @@
-import { ChannelType, PermissionsBitField, EmbedBuilder } from 'discord.js';
-import sendLog from "./sendlog.js";
-import config from '#core/config.js';
+import { ChannelType, PermissionsBitField } from 'discord.js';
 import db from '#core/db.js';
+import { journaliser } from '../Utils/moderation.js';
+
+const lire = (sql, params) => new Promise((resolve) => db.get(sql, params, (err, row) => resolve(err ? null : row)));
 
 export default {
 	name: 'voiceStateUpdate',
-	async execute(oldState, newState, bot) {
-		const guildId = oldState.guild.id;
+	async execute(oldState, newState, bot, config) {
+		const guild = newState.guild;
+		const membre = newState.member ?? oldState.member;
+		if (!membre) return;
 
-		db.get(`SELECT * FROM tempvoc WHERE guildId = ?`, [guildId], async (err, row) => {
-			if (err || !row) return;
+		// Les logs vocaux vivaient à l'intérieur du traitement des vocaux
+		// temporaires : sans vocal temporaire configuré, aucun log n'était
+		// envoyé. Et une connexion n'était jamais journalisée, la fonction
+		// sortant dès que l'ancien salon était vide.
+		journaliserVocal(oldState, newState, membre, config);
 
-			const categoryId = row.category;
-			const tempvoc = row.channel;
-
-			if ((!oldState.channelId || oldState.channelId !== tempvoc) && newState.channelId === tempvoc) {
-				const category = oldState.guild.channels.cache.get(categoryId);
-				if (!category) return;
-
-				oldState.guild.channels.create({
-					name: `⏱・Salon temporaire de ${newState.member.user.username}`,
-					type: ChannelType.GuildVoice,
-					parent: category,
-					reason: 'Salon temporaire',
-					permissionOverwrites: [
-						{
-							id: newState.member.id,
-							allow: [
-								PermissionsBitField.Flags.MoveMembers,
-								PermissionsBitField.Flags.MuteMembers,
-								PermissionsBitField.Flags.DeafenMembers,
-								PermissionsBitField.Flags.ViewChannel,
-								PermissionsBitField.Flags.UseVAD,
-								PermissionsBitField.Flags.Stream,
-								PermissionsBitField.Flags.Connect,
-								PermissionsBitField.Flags.Speak,
-								PermissionsBitField.Flags.UseSoundboard,
-								PermissionsBitField.Flags.SendVoiceMessages,
-								PermissionsBitField.Flags.ManageChannels
-							]
-						},
-						{
-							id: newState.guild.id,
-							allow: [
-								PermissionsBitField.Flags.Connect,
-								PermissionsBitField.Flags.Speak,
-								PermissionsBitField.Flags.Stream,
-								PermissionsBitField.Flags.UseVAD
-							]
-						}
-					]
-				}).then((createdChannel) => {
-					db.run('INSERT INTO tempvoc_channels (channelId, guildId) VALUES (?, ?)', [createdChannel.id, guildId]);
-					newState.member.voice.setChannel(createdChannel);
-				});
-			}
-
-			if (!oldState.channel) return;
-
-			db.get('SELECT * FROM tempvoc_channels WHERE channelId = ?', [oldState.channel.id], (err, tempChannelRow) => {
-				if (err || !tempChannelRow) return;
-
-				setTimeout(() => {
-					const tempchannel = oldState.guild.channels.cache.get(oldState.channel.id);
-					if (tempchannel && tempchannel.members.size === 0) {
-						tempchannel.delete()
-							.catch(err => {
-								if (err.code === 10003) {
-									return;
-								} else {
-									console.error(err);
-								}
-							});
-						db.run('DELETE FROM tempvoc_channels WHERE channelId = ?', [oldState.channel.id]);
-					}
-				}, 1000);
-			});
-
-
-			db.get('SELECT channels FROM logs WHERE guild = ?', [guildId], async (err, row) => {
-				if (err || !row) return;
-				let channelsObj;
-				try {
-					channelsObj = JSON.parse(row.channels);
-				} catch {
-					return;
-				}
-				const channelId = channelsObj["📁・voice-logs"];
-				if (!channelId) return;
-
-				if (oldState.channelId !== newState.channelId) {
-					if (oldState.channelId && !newState.channelId) {
-
-						const embed = new EmbedBuilder()
-							.setColor(config.color)
-							.setDescription(`<@${oldState.member.id}> s'est déconnecté de <#${oldState.channelId}>`)
-							.setTimestamp();
-						sendLog(oldState.guild, embed, 'voicelog');
-					} else if (!oldState.channelId && newState.channelId) {
-
-						const embed = new EmbedBuilder()
-							.setColor(config.color)
-							.setDescription(`<@${newState.member.id}> s'est connecté à <#${newState.channelId}>`)
-							.setTimestamp();
-						sendLog(newState.guild, embed, 'voicelog');
-					} else if (oldState.channelId && newState.channelId && oldState.channelId !== newState.channelId) {
-
-						const embed = new EmbedBuilder()
-							.setColor(config.color)
-							.setDescription(`<@${newState.member.id}> a quitté <#${oldState.channelId}> pour aller vers <#${newState.channelId}>`)
-							.setTimestamp();
-						sendLog(newState.guild, embed, 'voicelog');
-					}
-				}
-
-				if (oldState.mute !== newState.mute) {
-					const action = newState.mute ? "s'est mute" : "s'est démute";
-					const embed = new EmbedBuilder()
-						.setColor(config.color)
-						.setDescription(`<@${newState.member.id}> ${action} dans <#${newState.channelId || oldState.channelId}>`)
-						.setTimestamp();
-					sendLog(newState.guild, embed, 'voicelog');
-				}
-
-				if (oldState.deaf !== newState.deaf) {
-					const action = newState.deaf ? "s'est mute casque" : "s'est démute casque";
-					const embed = new EmbedBuilder()
-						.setColor(config.color)
-						.setDescription(`<@${newState.member.id}> ${action} dans <#${newState.channelId || oldState.channelId}>`)
-						.setTimestamp();
-					sendLog(newState.guild, embed, 'voicelog');
-				}
-			});
-		})
+		await vocauxTemporaires(oldState, newState, membre, guild);
 	}
 };
+
+function journaliserVocal(oldState, newState, membre, config) {
+	const guild = newState.guild;
+	const qui = `<@${membre.id}>`;
+
+	if (oldState.channelId !== newState.channelId) {
+		if (!oldState.channelId) journaliser(guild, config, `${qui} s'est connecté à <#${newState.channelId}>`, 'voicelog');
+		else if (!newState.channelId) journaliser(guild, config, `${qui} s'est déconnecté de <#${oldState.channelId}>`, 'voicelog');
+		else journaliser(guild, config, `${qui} est passé de <#${oldState.channelId}> à <#${newState.channelId}>`, 'voicelog');
+		return;
+	}
+
+	// Seuls les mutes imposés par le staff sont journalisés : un membre qui
+	// coupe son propre micro inondait le salon de logs.
+	if (oldState.serverMute !== newState.serverMute) {
+		journaliser(guild, config, `${qui} a été ${newState.serverMute ? 'rendu muet' : 'démuté'} dans <#${newState.channelId}>`, 'voicelog');
+	}
+	if (oldState.serverDeaf !== newState.serverDeaf) {
+		journaliser(guild, config, `${qui} a été ${newState.serverDeaf ? 'rendu sourd' : 'réentendu'} dans <#${newState.channelId}>`, 'voicelog');
+	}
+}
+
+async function vocauxTemporaires(oldState, newState, membre, guild) {
+	const reglage = await lire('SELECT channel, category FROM tempvoc WHERE guildId = ?', [guild.id]);
+
+	if (reglage && newState.channelId === reglage.channel && oldState.channelId !== reglage.channel) {
+		const salon = await guild.channels.create({
+			name: `Vocal de ${membre.displayName}`.slice(0, 100),
+			type: ChannelType.GuildVoice,
+			parent: reglage.category,
+			reason: 'Vocal temporaire',
+			permissionOverwrites: [{
+				id: membre.id,
+				allow: [PermissionsBitField.Flags.ManageChannels, PermissionsBitField.Flags.MoveMembers, PermissionsBitField.Flags.MuteMembers, PermissionsBitField.Flags.Connect, PermissionsBitField.Flags.Speak]
+			}]
+		}).catch(() => null);
+
+		if (salon) {
+			db.run('INSERT INTO tempvoc_channels (channelId, guildId) VALUES (?, ?)', [salon.id, guild.id]);
+			await membre.voice.setChannel(salon).catch(() => salon.delete().catch(() => { }));
+		}
+	}
+
+	if (!oldState.channelId || oldState.channelId === newState.channelId) return;
+
+	const temporaire = await lire('SELECT channelId FROM tempvoc_channels WHERE channelId = ?', [oldState.channelId]);
+	const ancien = guild.channels.cache.get(oldState.channelId);
+	if (temporaire && ancien && ancien.members.size === 0) {
+		await ancien.delete('Vocal temporaire vide').catch(() => { });
+		db.run('DELETE FROM tempvoc_channels WHERE channelId = ?', [oldState.channelId]);
+	}
+}
+
+/** Au démarrage : supprime les vocaux temporaires restés vides pendant l'arrêt du bot. */
+export async function nettoyerVocauxTemporaires(client) {
+	db.all('SELECT channelId, guildId FROM tempvoc_channels', [], async (err, rows) => {
+		for (const row of rows || []) {
+			const salon = client.guilds.cache.get(row.guildId)?.channels.cache.get(row.channelId);
+			if (salon && salon.members.size > 0) continue;
+			if (salon) await salon.delete('Vocal temporaire vide').catch(() => { });
+			db.run('DELETE FROM tempvoc_channels WHERE channelId = ?', [row.channelId]);
+		}
+	});
+}

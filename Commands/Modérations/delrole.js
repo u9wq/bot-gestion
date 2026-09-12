@@ -1,44 +1,37 @@
-import * as Discord from "discord.js";
-import { EmbedBuilder } from "discord.js";
-import config from '#core/config.js';
-import sendLog from "../../Events/sendlog.js";
 import { denyIfNoPerm } from '#core/perms.js';
 import { notice, send } from '#core/ui.js';
+import { membreCible, roleCible, verifierRole } from '#core/cibles.js';
+import { journaliser } from '../../Utils/moderation.js';
 
 export const command = {
 	name: 'delrole',
-	helpname: 'delrole <mention/id> <@role/id>',
-	description: "Retire un rôle à un membre.",
-	help: 'delrole <mention/id> <@role/id>',
+	helpname: 'delrole <mention/id> <@rôle/id>',
+	description: "Retire un rôle à un membre",
+	help: 'delrole <mention/id> <@rôle/id>',
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
-		const member = message.mentions.members.first() || await message.guild.members.fetch(args[0]).catch(() => null);
-		if (!member) {
-			return send(message.channel, notice("Utilisateur introuvable.", config.color));
+		const membre = await membreCible(message, args[0]);
+		const role = roleCible(message, args[1]);
+
+		if (!membre || !role) {
+			return send(message.channel, notice(`Usage : \`${config.prefix}delrole <mention/id> <@rôle/id>\``, config.color));
 		}
 
-		const role = message.mentions.roles.first() || message.guild.roles.cache.get(args[1]);
-		if (!role) {
-			return send(message.channel, notice("Rôle introuvable.", config.color));
-		}
+		const refus = verifierRole(message, role);
+		if (refus) return send(message.channel, notice(refus, config.color));
 
-		if (message.member.roles.highest.position <= role.position) {
-			return send(message.channel, notice("Vous ne pouvez pas retirer un rôle à un membre supérieur à vous.", config.color));
+		if (!membre.roles.cache.has(role.id)) {
+			return send(message.channel, notice(`<@${membre.id}> n'a pas ${role}.`, config.color), { allowedMentions: { parse: [] } });
 		}
 
 		try {
-			await member.roles.remove(role);
-			send(message.channel, notice(`Le rôle ${role} a été retiré à <@${member.id}>.`, config.color));
-			const embed = new Discord.EmbedBuilder()
-				.setColor(config.color)
-				.setDescription(`<@${message.author.id}> a retiré le rôle ${role} de <@${member.id}> (${member.id})`)
-				.setTimestamp();
-
-			sendLog(message.guild, embed, 'rolelog');
+			await membre.roles.remove(role, `Par ${message.author.tag}`);
 		} catch (error) {
-			console.error('Erreur lors du retrait du rôle :', error);
-			return send(message.channel, notice("Impossible de retirer le rôle.", config.color));
+			return send(message.channel, notice(`Retrait impossible : ${error.message}`, config.color));
 		}
+
+		send(message.channel, notice(`${role} retiré à <@${membre.id}>.`, config.color), { allowedMentions: { parse: [] } });
+		journaliser(message.guild, config, `<@${message.author.id}> a retiré ${role} à <@${membre.id}> (${membre.id})`, 'rolelog');
 	},
-}
+};

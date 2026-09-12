@@ -1,55 +1,39 @@
-import * as Discord from "discord.js";
-import db from "#core/db.js";
-import { EmbedBuilder } from "discord.js";
-import config from '#core/config.js';
-import sendLog from "../../Events/sendlog.js";
 import { denyIfNoPerm } from '#core/perms.js';
-import { prevenirMembre } from '../../Utils/sanction.js';
 import { notice, send } from '#core/ui.js';
+import { extraireId, membreCible, refusSanction } from '#core/cibles.js';
+import { prevenirMembre } from '../../Utils/sanction.js';
+import { enregistrerSanction, journaliser } from '../../Utils/moderation.js';
 
 export const command = {
 	name: 'ban',
-	helpname: 'ban <mention/id> <raison>',
-	description: "Permet de bannir un membre.",
-	help: 'ban <mention/id> <raison>',
+	helpname: 'ban <mention/id> [raison]',
+	description: 'Bannit un membre, ou un compte absent du serveur par son identifiant',
+	help: "ban <mention/id> [raison]\nFonctionne aussi avec l'identifiant d'une personne qui n'est pas sur le serveur.",
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
-		const user = message.mentions.members.first() || await message.guild.members.fetch(args[0]).catch(() => null);
-		if (!user) {
-			return send(message.channel, notice("L'utilisateur n'existe pas.", config.color));
+		const id = extraireId(args[0]);
+		if (!id) {
+			return send(message.channel, notice(`Usage : \`${config.prefix}ban <mention/id> [raison]\``, config.color));
 		}
 
-		if (message.member.roles.highest.position <= user.roles.highest.position) {
-			return send(message.channel, notice("Vous ne pouvez pas bannir un membre supérieur à vous.", config.color));
-		}
+		const raison = args.slice(1).join(' ') || 'Aucune raison';
+		const membre = await membreCible(message, id);
 
-		const reason = args.slice(1).join(' ');
-		if (!reason) {
-			return send(message.channel, notice("Veuillez fournir une raison.", config.color));
+		if (membre) {
+			const refus = await refusSanction(message, membre, config);
+			if (refus) return send(message.channel, notice(refus, config.color));
+			await prevenirMembre(membre, message.guild, 'ban', raison, config);
 		}
 
 		try {
-			await prevenirMembre(user, message.guild, 'ban', reason, config);
-			await user.ban({ reason });
-			send(message.channel, notice(`<@${user.id}> a été banni pour ${reason}`, config.color));
-
-			const embed = new Discord.EmbedBuilder()
-				.setColor(config.color)
-				.setDescription(`<@${message.author.id}> a banni <@${user.id}> (${user.id}) pour ${reason}`)
-				.setTimestamp();
-
-			sendLog(message.guild, embed, 'modlog');
+			await message.guild.bans.create(id, { reason: `${raison} · par ${message.author.tag}` });
 		} catch (error) {
-			console.error('Erreur lors du bannissement :', error);
-			return send(message.channel, notice("Une erreur est survenue.", config.color));
+			return send(message.channel, notice(`Bannissement impossible : ${error.message}`, config.color));
 		}
 
-		db.run(`INSERT INTO sanctions (userId, raison, date, guild) VALUES (?, ?, ?, ?)`, [user.id, reason + ' - Ban', new Date().toISOString(), message.guild.id], function (err) {
-			if (err) {
-				console.error('Erreur lors de l\'ajout de la sanction :', err);
-				return send(message.channel, notice("Une erreur est survenue.", config.color));
-			}
-		});
+		await enregistrerSanction(message.guild.id, id, `${raison} - Ban`);
+		send(message.channel, notice(`<@${id}> a été banni. Raison : ${raison}`, config.color), { allowedMentions: { parse: [] } });
+		journaliser(message.guild, config, `<@${message.author.id}> a banni <@${id}> (${id}) · ${raison}`);
 	},
-}
+};

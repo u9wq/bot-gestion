@@ -2,6 +2,7 @@ import { EmbedBuilder, ButtonBuilder, ButtonStyle, ActionRowBuilder } from 'disc
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
 import { notice, send } from '#core/ui.js';
+import { utilisateurCible } from '#core/cibles.js';
 
 export const command = {
 	name: 'banner',
@@ -12,9 +13,13 @@ export const command = {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
 
-		let user = message.mentions.users.first() || (args[0] ? await bot.users.fetch(args[0]) : message.author);
+		const user = args[0] ? await utilisateurCible(message, args[0]) : message.author;
 
-		const fetched = await bot.users.fetch(user.id, { force: true });
+		if (!user) {
+			return send(message.channel, notice(`Usage : \`${config.prefix}banner [mention/id]\``, config.color));
+		}
+
+		const fetched = await bot.users.fetch(user.id, { force: true }).catch(() => user);
 		const bannerURL = fetched.bannerURL({ dynamic: true, size: 1024 });
 
 		if (bannerURL) {
@@ -32,7 +37,7 @@ export const command = {
 
 			return message.reply({ embeds: [embed], components: [actionRow], allowedMentions: { repliedUser: false } });
 		} else {
-			return send(message.channel, notice('Aucune bannière', config.color));
+			return send(message.channel, notice(`<@${user.id}> n'a pas de bannière.`, config.color), { allowedMentions: { parse: [] } });
 		}
 	},
 }

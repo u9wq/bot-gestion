@@ -1,39 +1,31 @@
-import * as Discord from "discord.js";
-import { EmbedBuilder } from "discord.js";
-import config from '#core/config.js';
-import sendLog from "../../Events/sendlog.js";
+import { PermissionFlagsBits } from 'discord.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
+import { journaliser } from '../../Utils/moderation.js';
 
 export const command = {
 	name: 'lock',
-	helpname: 'lock [salon]',
-	description: 'Permet de verrouiller un salon',
-	help: 'lock [salon]',
+	helpname: 'lock [#salon]',
+	description: "Empêche les membres d'écrire dans un salon",
+	help: 'lock [#salon]\nSans salon, verrouille le salon courant. +unlock pour rouvrir.',
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
-
-		const channel = message.mentions.channels.first() || message.channel;
+		const salon = message.mentions.channels.first() || message.channel;
 
 		try {
-			await channel.permissionOverwrites.edit(channel.guild.roles.everyone, {
-				[Discord.PermissionFlagsBits.SendMessages]: false,
-			});
-
-			const infoMessage = await channel.send(`Le salon a été verrouillé par <@${message.author.id}>.`);
-			const embed = new Discord.EmbedBuilder()
-				.setColor(config.color)
-				.setDescription(`<@${message.author.id}> a lock <#${channel.id}>`)
-				.setTimestamp();
-
-			sendLog(message.guild, embed, 'modlog');
-			setTimeout(() => {
-				infoMessage.delete().catch(console.error);
-			}, 3000);
-
-			await message.delete().catch(console.error);
-		} catch (err) {
-			console.error('Erreur lors du verrouillage du salon:', err);
+			await salon.permissionOverwrites.edit(message.guild.roles.everyone, { [PermissionFlagsBits.SendMessages]: false });
+		} catch (error) {
+			return send(message.channel, notice(`Verrouillage impossible : ${error.message}`, config.color));
 		}
+
+		// Le message reste : les membres doivent voir pourquoi ils ne peuvent
+		// plus écrire. L'ancienne version l'effaçait au bout de trois secondes.
+		await send(salon, notice(`Salon verrouillé par <@${message.author.id}>.`, config.color), { allowedMentions: { parse: [] } });
+		if (salon.id !== message.channel.id) {
+			send(message.channel, notice(`<#${salon.id}> est verrouillé.`, config.color));
+		}
+
+		journaliser(message.guild, config, `<@${message.author.id}> a verrouillé <#${salon.id}>`);
 	},
-}
+};

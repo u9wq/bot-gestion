@@ -1,92 +1,49 @@
-import { EmbedBuilder, ButtonBuilder, ButtonStyle, ActionRowBuilder } from 'discord.js';
-import config from '#core/config.js';
+import { EmbedBuilder } from 'discord.js';
 import { denyIfNoPerm } from '#core/perms.js';
 import { footerEmbed, notice, send } from '#core/ui.js';
+import { roleCible } from '#core/cibles.js';
+import { enregistrerPages, vuePage } from '#core/pages.js';
+
+const PAR_PAGE = 30;
+
+enregistrerPages('rolemembers', async ({ guild, arg: roleId, page, config }) => {
+	const role = guild.roles.cache.get(roleId);
+	if (!role || role.members.size === 0) return null;
+
+	const membres = [...role.members.values()].sort((a, b) => a.displayName.localeCompare(b.displayName));
+	const debut = page * PAR_PAGE;
+
+	const embed = new EmbedBuilder()
+		.setTitle(`${role.name} · ${membres.length} membre${membres.length > 1 ? 's' : ''}`)
+		.setDescription(membres.slice(debut, debut + PAR_PAGE).map((m) => `<@${m.id}>`).join('\n'))
+		.setColor(role.color || config.color)
+		.setFooter(await footerEmbed(guild, config));
+
+	return { embed, pages: Math.ceil(membres.length / PAR_PAGE) };
+});
 
 export const command = {
 	name: 'rolemembers',
-	helpname: 'rolemembers <mention/id>',
-	description: "Permet d'afficher un rôle avec ses membres",
-	help: 'rolemembers <mention/id>',
-	run: async (bot, message, args) => {
+	helpname: 'rolemembers <@rôle/id>',
+	description: "Liste les membres qui ont un rôle",
+	help: 'rolemembers <@rôle/id>',
+	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
-		const piedDePage = await footerEmbed(message.guild, config);
-
-
-		const role = message.mentions.roles.first() || message.guild.roles.cache.get(args[0]);
-
+		const role = roleCible(message, args[0]);
 		if (!role) {
-			return send(message.channel, notice("Le rôle n'existe pas ou n'est pas mentionné", config.color));
+			return send(message.channel, notice(`Usage : \`${config.prefix}rolemembers <@rôle/id>\``, config.color));
 		}
 
+		// Sans chargement complet, role.members ne contient que les membres déjà
+		// vus par le bot depuis son démarrage.
+		await message.guild.members.fetch().catch(() => { });
 
-		if (role.members.size === 0) {
-			return send(message.channel, notice("Aucun membre n'a ce rôle", config.color));
+		const vue = await vuePage('rolemembers', { guild: message.guild, arg: role.id, config, auteur: message.author.id });
+		if (!vue) {
+			return send(message.channel, notice(`Personne n'a le rôle ${role}.`, config.color), { allowedMentions: { parse: [] } });
 		}
 
-		const membersArray = role.members.map(member => `<@${member.id}>`);
-		const pageSize = 30;
-		const totalPages = Math.ceil(membersArray.length / pageSize);
-		let currentPage = 0;
-
-		const embed = (page) => {
-			const start = page * pageSize;
-			const end = start + pageSize;
-			const membersToShow = membersArray.slice(start, end).join('\n') || 'Aucun membre à afficher';
-
-			return new EmbedBuilder()
-				.setTitle(`Membres ayant le rôle ${role.name} · ${page + 1}/${totalPages}`)
-				.setDescription(membersToShow)
-				.setColor(role.color || config.color)
-				.setFooter(piedDePage);
-		};
-
-		const actionrow = () => {
-			const row = new ActionRowBuilder();
-
-			if (currentPage > 0) {
-				row.addComponents(
-					new ButtonBuilder()
-						.setCustomId('prev')
-						.setLabel('<')
-						.setStyle(ButtonStyle.Primary)
-				);
-			}
-
-			if (currentPage < totalPages - 1) {
-				row.addComponents(
-					new ButtonBuilder()
-						.setCustomId('next')
-						.setLabel('>')
-						.setStyle(ButtonStyle.Primary)
-				);
-			}
-
-			return row.components.length > 0 ? row : null;
-		};
-
-		const actionRow = actionrow();
-		const msg = await message.reply({ embeds: [embed(currentPage)], components: actionRow ? [actionRow] : [], allowedMentions: { repliedUser: false } });
-
-		const filter = interaction => interaction.user.id === message.author.id && (interaction.customId === 'prev' || interaction.customId === 'next');
-		const collector = msg.createMessageComponentCollector({ filter, time: 30000 });
-
-		collector.on('collect', async (interaction) => {
-			if (interaction.customId === 'prev' && currentPage > 0) {
-				currentPage--;
-			} else if (interaction.customId === 'next' && currentPage < totalPages - 1) {
-				currentPage++;
-			}
-
-			await interaction.update({
-				embeds: [embed(currentPage)],
-				components: actionrow() ? [actionrow()] : []
-			});
-		});
-
-		collector.on('end', () => {
-			msg.edit({ components: [] });
-		});
+		return message.reply({ ...vue, allowedMentions: { repliedUser: false, parse: [] } });
 	},
-}
+};

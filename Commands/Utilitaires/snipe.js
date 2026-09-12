@@ -1,36 +1,31 @@
-import Discord from "discord.js"
-import { EmbedBuilder } from "discord.js";
+import { EmbedBuilder } from 'discord.js';
 import { denyIfNoPerm } from '#core/perms.js';
 import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'snipe',
 	helpname: 'snipe',
-	description: "Permet d'afficher le dernier message qui a été supprimé",
-	help: 'snipe',
+	description: 'Affiche le dernier message supprimé du salon',
+	help: "snipe\nSeul le dernier message supprimé depuis le démarrage du bot est gardé, salon par salon.",
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
-
-		if (!bot.deletedMessages) {
-			bot.deletedMessages = new Map();
+		const dernier = bot.deletedMessages?.get(message.channel.id);
+		if (!dernier) {
+			return send(message.channel, notice('Aucun message supprimé récemment dans ce salon.', config.color));
 		}
 
-		const deletedMessages = bot.deletedMessages;
-		const logsalon = deletedMessages.get(message.channel.id);
+		const { msg, content, deletedAt } = dernier;
+		const pieces = [...(msg.attachments?.values() ?? [])].map((p) => p.url);
 
-		if (!logsalon) {
-			return send(message.channel, notice("Aucun message n'a été supprimé récemment", config.color));
-		}
-
-		const { msg, content } = logsalon;
-
-		const embed = new Discord.EmbedBuilder()
-			.setAuthor({ name: msg.author.tag, iconURL: msg.author.displayAvatarURL({ dynamic: true }) })
-			.setDescription(content)
+		const embed = new EmbedBuilder()
+			.setAuthor({ name: msg.author?.tag ?? 'Inconnu', iconURL: msg.author?.displayAvatarURL() })
+			// Une description vide est refusée par Discord : un message qui ne
+			// contenait qu'une image faisait échouer la commande.
+			.setDescription((content || '_Aucun texte_').slice(0, 4000) + (pieces.length ? `\n\n${pieces.join('\n')}` : ''))
 			.setColor(config.color)
-			.setTimestamp(msg.deletedAt || new Date());
+			.setTimestamp(deletedAt);
 
 		return message.reply({ embeds: [embed], allowedMentions: { repliedUser: false } });
 	},
-}
+};

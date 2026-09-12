@@ -1,6 +1,5 @@
-import { AuditLogEvent, EmbedBuilder } from 'discord.js';
-import sendLog from './sendlog.js';
-import { resolveColor } from '#core/ui.js';
+import { AuditLogEvent } from 'discord.js';
+import { journaliser } from '../Utils/moderation.js';
 import { protections, executeurRecent, estProtege, sanctionner } from '#core/antiraid.js';
 
 export default {
@@ -9,11 +8,10 @@ export default {
 		const { guild, user } = ban;
 		const auteur = await executeurRecent(guild, AuditLogEvent.MemberBanAdd, { cible: user.id });
 
-		const embed = new EmbedBuilder()
-			.setColor(resolveColor(config?.color))
-			.setDescription(`<@${user.id}> a été banni du serveur${auteur ? ` par <@${auteur.id}>` : ''}`)
-			.setTimestamp();
-		sendLog(guild, embed, 'modlog');
+		// Les bannissements faits par +ban sont déjà journalisés par la commande.
+		if (auteur?.id === guild.client.user.id) return;
+
+		journaliser(guild, config, `<@${user.id}> a été banni${auteur ? ` par <@${auteur.id}>` : ''}`);
 
 		// L'antiban existait en commande et dans +protect, mais aucun événement ne
 		// le lisait : l'activer n'avait aucun effet.

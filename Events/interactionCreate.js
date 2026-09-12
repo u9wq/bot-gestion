@@ -8,6 +8,7 @@ import { checkPermInteraction } from "#core/perms.js";
 import { archiverTicket } from "#core/transcript.js";
 import { lireTos, ecrireTos, MAX_TEXTE, MAX_TITRE } from "#core/tos.js";
 import { menuAide, PREFIXE_MENU as PREFIXE_AIDE } from "../Commands/Informations/help.js";
+import { estBoutonPage, gererPage } from "#core/pages.js";
 
 /**
  * Rattachement des identifiants de composants à leur module.
@@ -19,7 +20,6 @@ import { menuAide, PREFIXE_MENU as PREFIXE_AIDE } from "../Commands/Informations
 const MODULE_PAR_PREFIXE = [
 	['confess_', 'utilitaires'],
 	['suggest_', 'utilitaires'],
-	['giveaway_', 'giveaways'],
 	['cbutton', 'antiraid'],
 	['ticket_', 'tickets'],
 	['tos_', 'tickets']
@@ -31,72 +31,71 @@ function composantAutorise(customId) {
 }
 
 async function createTicket(interaction, optiontxt, roleIds, config, db) {
-	const existing = interaction.guild.channels.cache.find(c =>
-		c.topic === `${optiontxt} - ${interaction.user.username}`
-	);
-	if (existing) {
-		return interaction.reply({ content: 'Vous avez déjà un ticket ouvert.', flags: Discord.MessageFlags.Ephemeral });
+	// Accuser réception tout de suite : créer le salon et poster le panneau
+	// dépasse souvent les trois secondes accordées, et Discord affichait alors
+	// « Échec de l'interaction » alors que le ticket était bien créé.
+	await interaction.deferReply({ flags: Discord.MessageFlags.Ephemeral }).catch(() => { });
+	const repondre = (texte) => interaction.editReply({ content: texte }).catch(() => { });
+
+	const sujet = `${optiontxt} - ${interaction.user.username}`;
+	const existant = interaction.guild.channels.cache.find((c) => c.topic === sujet);
+	if (existant) {
+		return repondre(`Tu as déjà un ticket ouvert pour ce sujet : ${existant}`);
 	}
 
-	db.get('SELECT category FROM ticket WHERE guild = ?', [interaction.guild.id], async (err, row) => {
-		if (err) return console.error(err);
-		let parent = row?.category || null;
-		if (parent && typeof parent !== 'string') parent = String(parent);
-
-		const category = interaction.guild.channels.cache.get(parent);
-		if (!category) return interaction.reply({ content: 'Catégorie invalide.', flags: Discord.MessageFlags.Ephemeral });
-
-		const permissionOverwrites = [
-			{
-				id: interaction.guild.roles.everyone.id,
-				deny: ["ViewChannel"]
-			},
-			{
-				id: interaction.user.id,
-				allow: ["ViewChannel", "SendMessages", "ReadMessageHistory"]
-			},
-		];
-
-		(roleIds || []).forEach(roleId => {
-			permissionOverwrites.push({
-				id: roleId,
-				allow: ["ViewChannel", "SendMessages", "ReadMessageHistory"]
-			});
-		});
-
-		const ticketChannel = await interaction.guild.channels.create({
-			name: `ticket-${interaction.user.username}`,
-			type: 0,
-			topic: `${optiontxt} - ${interaction.user.username}`,
-			parent: category,
-			permissionOverwrites
-		});
-
-		db.run('INSERT INTO ticketchannel (channelId) VALUES (?)', [ticketChannel.id], (err) => { if (err) console.error(err); });
-
-		const mentionRoles = (roleIds || []).map(id => `<@&${id}>`).join(' ');
-
-		const close = new ButtonBuilder()
-			.setCustomId('ticket_close')
-			.setLabel(config.ticketBoutonFermer)
-			.setEmoji('🔒')
-			.setStyle(ButtonStyle.Danger);
-
-
-		await send(ticketChannel, panel({
-			title: `Ticket · ${optiontxt}`,
-			body: `Ouvert par <@${interaction.user.id}>${mentionRoles ? ` · ${mentionRoles}` : ''}
-
-${config.ticketOuvertTexte}`,
-			accent: accentFor(config, 'ticket'),
-			accessory: close,
-			footer: await footerText(interaction.guild, config, { updated: false })
-		}), {
-			allowedMentions: { users: [interaction.user.id], roles: roleIds || [] }
-		});
-
-		return interaction.reply({ content: `${ticketChannel}`, flags: Discord.MessageFlags.Ephemeral });
+	const row = await new Promise((resolve) => {
+		db.get('SELECT category FROM ticket WHERE guild = ?', [interaction.guild.id], (err, r) => resolve(err ? null : r));
 	});
+	const category = interaction.guild.channels.cache.get(String(row?.category ?? ''));
+	if (!category) {
+		return repondre("Les tickets ne sont pas encore configurés : un administrateur doit relancer la commande ticket.");
+	}
+
+	const permissionOverwrites = [
+		{ id: interaction.guild.roles.everyone.id, deny: ['ViewChannel'] },
+		{ id: interaction.client.user.id, allow: ['ViewChannel', 'SendMessages', 'ReadMessageHistory', 'ManageChannels'] },
+		{ id: interaction.user.id, allow: ['ViewChannel', 'SendMessages', 'ReadMessageHistory', 'AttachFiles'] },
+		...(roleIds || []).filter((id) => interaction.guild.roles.cache.has(id)).map((id) => ({
+			id, allow: ['ViewChannel', 'SendMessages', 'ReadMessageHistory', 'AttachFiles']
+		}))
+	];
+
+	const ticketChannel = await interaction.guild.channels.create({
+		name: `ticket-${interaction.user.username}`,
+		type: Discord.ChannelType.GuildText,
+		topic: sujet,
+		parent: category,
+		permissionOverwrites
+	}).catch((error) => {
+		console.error('[TICKET] création impossible :', error.message);
+		return null;
+	});
+
+	if (!ticketChannel) {
+		return repondre("Le ticket n'a pas pu être créé. Préviens un administrateur : le bot manque sans doute de permissions dans la catégorie.");
+	}
+
+	db.run('INSERT INTO ticketchannel (channelId) VALUES (?)', [ticketChannel.id], (err) => { if (err) console.error(err); });
+
+	const mentionRoles = (roleIds || []).map((id) => `<@&${id}>`).join(' ');
+
+	const close = new ButtonBuilder()
+		.setCustomId('ticket_close')
+		.setLabel(config.ticketBoutonFermer)
+		.setEmoji('🔒')
+		.setStyle(ButtonStyle.Danger);
+
+	await send(ticketChannel, panel({
+		title: `Ticket · ${optiontxt}`,
+		body: `Ouvert par <@${interaction.user.id}>${mentionRoles ? ` · ${mentionRoles}` : ''}\n\n${config.ticketOuvertTexte}`,
+		accent: accentFor(config, 'ticket'),
+		accessory: close,
+		footer: await footerText(interaction.guild, config)
+	}), {
+		allowedMentions: { users: [interaction.user.id], roles: roleIds || [] }
+	}).catch(() => { });
+
+	return repondre(`Ton ticket est ouvert : ${ticketChannel}`);
 }
 
 export default {
@@ -130,8 +129,17 @@ export default {
 			return menuAide(bot, interaction);
 		}
 
+		// Pages de +sanction, +owner, +whitelist, +rolemembers : même principe.
+		if (interaction.isButton() && estBoutonPage(interaction.customId)) {
+			return gererPage(interaction, config);
+		}
+
 		// Edition des conditions de service : le bouton pose par +settos ouvre une
 		// modale pre-remplie avec le texte en vigueur.
+		if (interaction.customId?.startsWith('tos_') && !(await checkPermInteraction(interaction, 'settos', config))) {
+			return interaction.reply({ content: 'Seul le staff peut modifier les conditions.', flags: MessageFlags.Ephemeral }).catch(() => { });
+		}
+
 		if (interaction.isButton() && interaction.customId === 'tos_edit') {
 			const { titre, texte } = await lireTos(interaction.guild.id);
 
@@ -235,32 +243,21 @@ export default {
 			});
 		}
 
-		if (interaction.isButton() && interaction.customId.startsWith('giveaway_')) {
-			const [, action, messageId] = interaction.customId.split('_');
-			if (action === 'reroll') {
-				await bot.giveawaysManager.reroll(messageId)
-					.then(() => interaction.reply({ content: "Reroll", flags: Discord.MessageFlags.Ephemeral }))
-					.catch(() => interaction.reply({ content: "Erreur lors du reroll.", flags: Discord.MessageFlags.Ephemeral }));
-			}
-			if (action === 'end') {
-				await bot.giveawaysManager.end(messageId)
-					.then(() => interaction.reply({ content: "Giveaway terminé !", flags: Discord.MessageFlags.Ephemeral }))
-					.catch(() => interaction.reply({ content: "Erreur lors de la fin du giveaway.", flags: Discord.MessageFlags.Ephemeral }));
-			}
-		}
-
 		if (interaction.isButton() && interaction.customId === 'cbutton') {
-			db.get('SELECT id FROM captcha WHERE guild = ?', [interaction.guild.id], async (err, row) => {
-				if (err) {
-					console.error(err);
-				}
-				const role = interaction.guild.roles.cache.get(row.id);
-				try {
-					await interaction.member.roles.add(role);
-				} catch (e) {
-					console.error(e);
-				}
+			// Le bouton ne répondait jamais : Discord affichait « Échec de
+			// l'interaction » à chaque vérification, même réussie, et plantait si le
+			// rôle n'était pas configuré.
+			const row = await new Promise((resolve) => {
+				db.get('SELECT id FROM captcha WHERE guild = ?', [interaction.guild.id], (err, r) => resolve(err ? null : r));
 			});
+			const role = row && interaction.guild.roles.cache.get(row.id);
+			const repondre = (content) => interaction.reply({ content, flags: MessageFlags.Ephemeral }).catch(() => { });
+
+			if (!role) return repondre("La vérification n'est pas configurée. Préviens un administrateur.");
+			if (interaction.member.roles.cache.has(role.id)) return repondre('Tu es déjà vérifié.');
+
+			const ajoute = await interaction.member.roles.add(role, 'Captcha').then(() => true).catch(() => false);
+			return repondre(ajoute ? 'Vérification réussie, bienvenue !' : "La vérification a échoué : le rôle du bot est sans doute placé sous le rôle à donner. Préviens un administrateur.");
 		}
 
 		if (interaction.isButton() && interaction.customId === 'suggest_open') {
@@ -363,6 +360,10 @@ ${suggestion}`,
 
 		if (interaction.isStringSelectMenu() && interaction.customId === 'ticket_select') {
 			const optionId = interaction.values[0];
+
+			// Discord garde le choix affiché dans le menu : sans remise à zéro, le
+			// membre ne pouvait pas rechoisir la même catégorie sans recharger.
+			interaction.message.edit({ components: interaction.message.components }).catch(() => { });
 
 			db.get('SELECT * FROM ticketoptions WHERE id = ? AND guild = ?', [optionId, interaction.guild.id], async (err, opt) => {
 				if (err || !opt) {

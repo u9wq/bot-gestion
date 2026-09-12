@@ -1,41 +1,46 @@
 import { EmbedBuilder } from 'discord.js';
-import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
 import { footerEmbed, notice, send } from '#core/ui.js';
+import { utilisateurCible } from '#core/cibles.js';
 
 export const command = {
 	name: 'userinfo',
 	helpname: 'userinfo [mention/id]',
-	description: "Permet d'afficher des informations sur un membre du serveur",
-	help: 'userinfo [mention/id]',
-	run: async (bot, message, args) => {
+	description: "Affiche les informations d'un membre",
+	help: 'userinfo [mention/id]\nSans argument, affiche tes propres informations.',
+	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
-		const piedDePage = await footerEmbed(message.guild, config);
-
-
-		const user = message.mentions.users.first() || (args[0] ? await bot.users.fetch(args[0]).catch(() => null) : message.author);
-
-		if (!user) {
-			return send(message.channel, notice("L'utilisateur n'existe pas ou n'est pas sur le serveur.", config.color));
+		const utilisateur = args[0] ? await utilisateurCible(message, args[0]) : message.author;
+		if (!utilisateur) {
+			return send(message.channel, notice(`Usage : \`${config.prefix}userinfo [mention/id]\``, config.color));
 		}
 
-		const member = await message.guild.members.fetch(user.id);
+		// Une personne absente du serveur a un compte mais pas de fiche membre :
+		// avant, la commande plantait sur elle.
+		const membre = await message.guild.members.fetch(utilisateur.id).catch(() => null);
+		const secondes = (ms) => Math.floor(ms / 1000);
+
+		const roles = membre
+			? membre.roles.cache.filter((r) => r.id !== message.guild.id).sort((a, b) => b.position - a.position).map((r) => `<@&${r.id}>`)
+			: [];
+		let listeRoles = roles.join(' ') || 'Aucun';
+		if (listeRoles.length > 1000) listeRoles = roles.slice(0, 30).join(' ') + ` … et ${roles.length - 30} autres`;
 
 		const embed = new EmbedBuilder()
-			.setTitle(`Information - ${user.username}`)
-			.setThumbnail(user.displayAvatarURL({ dynamic: true, size: 1024 }))
+			.setTitle(utilisateur.tag)
+			.setThumbnail(utilisateur.displayAvatarURL({ size: 1024 }))
 			.setColor(config.color)
 			.addFields(
-				{ name: 'Nom', value: user.tag, inline: true },
-				{ name: 'Surnom', value: member.nickname || 'Aucun', inline: true },
-				{ name: 'ID', value: user.id, inline: true },
-				{ name: 'Compte créé le', value: `<t:${Math.floor(user.createdTimestamp / 1000)}:F>`, inline: true },
-				{ name: 'Sur le serveur depuis', value: `<t:${Math.floor(member.joinedTimestamp / 1000)}:F>`, inline: true },
-				{ name: 'Rôles', value: member.roles.cache.map(role => role.name).join(', ') || 'Aucun', inline: false },
+				{ name: 'Identifiant', value: utilisateur.id, inline: true },
+				{ name: 'Surnom', value: membre?.nickname || 'Aucun', inline: true },
+				{ name: 'Bot', value: utilisateur.bot ? 'Oui' : 'Non', inline: true },
+				{ name: 'Compte créé', value: `<t:${secondes(utilisateur.createdTimestamp)}:R>`, inline: true },
+				{ name: 'Arrivé sur le serveur', value: membre ? `<t:${secondes(membre.joinedTimestamp)}:R>` : "N'est pas sur le serveur", inline: true },
+				{ name: `Rôles (${roles.length})`, value: listeRoles, inline: false }
 			)
-			.setFooter(piedDePage);
+			.setFooter(await footerEmbed(message.guild, config));
 
 		return message.reply({ embeds: [embed], allowedMentions: { repliedUser: false } });
 	},
-}
+};

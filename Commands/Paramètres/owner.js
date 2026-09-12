@@ -1,116 +1,51 @@
 import { EmbedBuilder } from 'discord.js';
 import db from '#core/db.js';
-import config from '#core/config.js';
-import Discord from 'discord.js';
 import { denyIfNoPerm } from '#core/perms.js';
 import { notice, send, footerEmbed } from '#core/ui.js';
+import { enregistrerPages, vuePage } from '#core/pages.js';
+
+const PAR_PAGE = 20;
+
+/**
+ * Liste paginée commune à +owner et +whitelist.
+ * Les owners déclarés dans la configuration sont inclus : l'ancienne liste ne
+ * montrait que ceux ajoutés par commande.
+ */
+export function listePersonnes(nom, table, titre, extras = () => []) {
+	enregistrerPages(nom, async ({ guild, page, config }) => {
+		const enBase = await new Promise((resolve) => {
+			db.all(`SELECT id FROM ${table}`, [], (err, rows) => resolve(err ? [] : rows.map((r) => r.id)));
+		});
+		const fixes = extras(config);
+		const ids = [...new Set([...fixes, ...enBase])];
+		if (ids.length === 0) return null;
+
+		const debut = page * PAR_PAGE;
+		const embed = new EmbedBuilder()
+			.setTitle(`${titre} · ${ids.length}`)
+			.setDescription(ids.slice(debut, debut + PAR_PAGE).map((id) =>
+				`<@${id}> · \`${id}\`${fixes.includes(id) ? ' · configuration' : ''}`
+			).join('\n'))
+			.setColor(config.color)
+			.setFooter(await footerEmbed(guild, config));
+
+		return { embed, pages: Math.ceil(ids.length / PAR_PAGE) };
+	});
+}
+
+listePersonnes('owner', 'owner', 'Owners', (config) => config.owners || []);
 
 export const command = {
 	name: 'owner',
 	helpname: 'owner',
-	description: 'Permet de voir la liste des owner',
-	help: 'owner',
+	description: 'Affiche la liste des owners',
+	help: "owner\nAjouter : +setowner · retirer : +unowner. Les owners marqués « configuration » sont définis dans config.json et ne se retirent pas en jeu.",
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
-		const piedDePage = await footerEmbed(message.guild, config);
+		const vue = await vuePage('owner', { guild: message.guild, arg: '-', config, auteur: message.author.id });
+		if (!vue) return send(message.channel, notice(`Aucun owner. Ajoutes-en avec \`${config.prefix}setowner <mention/id>\`.`, config.color));
 
-		if (args.length === 0) {
-			db.all('SELECT id FROM owner', [], async (err, rows) => {
-				if (err) {
-					console.error('Erreur lors de la récupération de la liste owner:', err);
-					return
-				}
-
-				if (rows.length === 0) {
-					return send(message.channel, notice("La liste des owners est vide.", config.color));
-				}
-
-				const totalPages = Math.ceil(rows.length / 10);
-				let currentPage = 1;
-
-				const generateEmbed = async (page) => {
-					const embed = new Discord.EmbedBuilder()
-						.setTitle(`Owner · ${rows.length} personnes · ${page}/${totalPages}`)
-						.setColor(config.color)
-						.setFooter(piedDePage);
-
-					const start = (page - 1) * 10;
-					const end = Math.min(start + 10, rows.length);
-
-					for (let i = start; i < end; i++) {
-						const user = await bot.users.fetch(rows[i].id).catch(() => null);
-						if (user) {
-							embed.addFields({
-								name: user.tag,
-								value: user.id,
-								inline: false
-							});
-						} else {
-							embed.addFields({
-								name: 'Utilisateur non trouvé',
-								value: rows[i].id,
-								inline: false
-							});
-						}
-					}
-
-					return embed;
-				};
-
-				const embed = await generateEmbed(currentPage);
-
-				const row = new Discord.ActionRowBuilder()
-					.addComponents(
-						new Discord.ButtonBuilder()
-							.setCustomId('prev')
-							.setLabel('Précédent')
-							.setStyle('Secondary')
-							.setDisabled(currentPage === 1),
-						new Discord.ButtonBuilder()
-							.setCustomId('next')
-							.setLabel('Suivant')
-							.setStyle('Secondary')
-							.setDisabled(currentPage === totalPages)
-					);
-
-				const reply = await message.reply({ embeds: [embed], components: [row], allowedMentions: { repliedUser: false } });
-
-				const filter = i => i.user.id === message.author.id;
-				const collector = reply.createMessageComponentCollector({ filter, time: 60000 });
-
-				collector.on('collect', async interaction => {
-					if (interaction.customId === 'prev') {
-						currentPage--;
-					} else if (interaction.customId === 'next') {
-						currentPage++;
-					}
-
-					const newEmbed = await generateEmbed(currentPage);
-
-					const newRow = new Discord.ActionRowBuilder()
-						.addComponents(
-							new Discord.ButtonBuilder()
-								.setCustomId('prev')
-								.setLabel('Précédent')
-								.setStyle('Primary')
-								.setDisabled(currentPage === 1),
-							new Discord.ButtonBuilder()
-								.setCustomId('next')
-								.setLabel('Suivant')
-								.setStyle('Primary')
-								.setDisabled(currentPage === totalPages)
-						);
-
-					await interaction.update({ embeds: [newEmbed], components: [newRow] });
-				});
-
-				collector.on('end', collected => {
-					if (collected.size === 0) {
-						reply.edit({ components: [] });
-					}
-				});
-			});
-		}
+		return message.reply({ ...vue, allowedMentions: { repliedUser: false, parse: [] } });
 	},
-}
+};

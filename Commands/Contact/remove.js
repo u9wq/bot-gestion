@@ -1,34 +1,33 @@
-import { EmbedBuilder } from 'discord.js';
-import config from '#core/config.js';
-import sendLog from '../../Events/sendlog.js';
-import * as Discord from "discord.js";
 import { denyIfNoPerm } from '#core/perms.js';
 import { notice, send } from '#core/ui.js';
+import { utilisateurCible } from '#core/cibles.js';
+import { journaliser } from '../../Utils/moderation.js';
+import { estTicket } from '../../Utils/ticket.js';
 
 export const command = {
 	name: 'remove',
 	helpname: 'remove <mention/id>',
-	description: 'Permet de retirer une personne du ticket',
-	help: 'remove <mention/id>',
+	description: 'Retire une personne du ticket',
+	help: 'remove <mention/id>\nÀ taper dans le ticket.',
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
-		const userArg = args[0];
-		const user = message.mentions.users.first() || await bot.users.fetch(userArg).catch(() => null);
-		if (!user) return;
+		if (!(await estTicket(message.channel.id))) {
+			return send(message.channel, notice('Cette commande se tape dans un ticket.', config.color));
+		}
 
-		const channel = message.channel;
-		channel.permissionOverwrites.edit(user.id, { ViewChannel: false })
-			.then(() => {
-				send(message.channel, notice(`${user} a été enlevé du ticket`, config.color));
+		const utilisateur = await utilisateurCible(message, args[0]);
+		if (!utilisateur) {
+			return send(message.channel, notice(`Usage : \`${config.prefix}remove <mention/id>\``, config.color));
+		}
 
-				const embed = new Discord.EmbedBuilder()
-					.setColor(config.color)
-					.setDescription(`<@${message.author.id}> a remove <@${user.id}> du salon ${channel.name}`)
-					.setTimestamp();
+		try {
+			await message.channel.permissionOverwrites.edit(utilisateur.id, { ViewChannel: false });
+		} catch (error) {
+			return send(message.channel, notice(`Retrait impossible : ${error.message}`, config.color));
+		}
 
-				sendLog(message.guild, embed, 'ticketlog');
-			}
-			)
+		send(message.channel, notice(`<@${utilisateur.id}> a été retiré du ticket.`, config.color), { allowedMentions: { parse: [] } });
+		journaliser(message.guild, config, `<@${message.author.id}> a retiré <@${utilisateur.id}> du ticket ${message.channel.name}`, 'ticketlog');
 	},
-}
+};

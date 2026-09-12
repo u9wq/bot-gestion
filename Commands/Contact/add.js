@@ -1,34 +1,34 @@
-import { EmbedBuilder } from 'discord.js';
-import config from '#core/config.js';
-import sendLog from '../../Events/sendlog.js';
-import * as Discord from "discord.js";
 import { denyIfNoPerm } from '#core/perms.js';
 import { notice, send } from '#core/ui.js';
+import { utilisateurCible } from '#core/cibles.js';
+import { journaliser } from '../../Utils/moderation.js';
+import { estTicket } from '../../Utils/ticket.js';
 
 export const command = {
 	name: 'add',
 	helpname: 'add <mention/id>',
-	description: 'Permet d\'ajouter une personne au ticket',
-	help: 'add <mention/id>',
+	description: 'Ajoute une personne au ticket',
+	help: 'add <mention/id>\nÀ taper dans le ticket.',
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
+		// Sans ce contrôle, +add modifiait les permissions de n'importe quel salon.
+		if (!(await estTicket(message.channel.id))) {
+			return send(message.channel, notice('Cette commande se tape dans un ticket.', config.color));
+		}
 
-		const userArg = args[0];
-		const user = message.mentions.users.first() || await bot.users.fetch(userArg).catch(() => null);
-		if (!user) return;
+		const utilisateur = await utilisateurCible(message, args[0]);
+		if (!utilisateur) {
+			return send(message.channel, notice(`Usage : \`${config.prefix}add <mention/id>\``, config.color));
+		}
 
-		const channel = message.channel;
-		await channel.permissionOverwrites.edit(user.id, { ViewChannel: true });
+		try {
+			await message.channel.permissionOverwrites.edit(utilisateur.id, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true });
+		} catch (error) {
+			return send(message.channel, notice(`Ajout impossible : ${error.message}`, config.color));
+		}
 
-		send(message.channel, notice(`${user} a été ajouté au ticket`, config.color));
-
-		const embed = new Discord.EmbedBuilder()
-			.setColor(config.color)
-			.setDescription(`<@${message.author.id}> a ajouté <@${user.id}> au salon ${channel.name}`)
-			.setTimestamp();
-
-		sendLog(message.guild, embed, 'ticketlog');
-
+		send(message.channel, notice(`<@${utilisateur.id}> a été ajouté au ticket.`, config.color));
+		journaliser(message.guild, config, `<@${message.author.id}> a ajouté <@${utilisateur.id}> au ticket ${message.channel.name}`, 'ticketlog');
 	},
 };

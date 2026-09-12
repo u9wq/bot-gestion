@@ -1,50 +1,42 @@
-import { EmbedBuilder } from 'discord.js';
-import db from '#core/db.js';
-import config from '#core/config.js';
-import sendLog from '../../Events/sendlog.js';
-import * as Discord from "discord.js";
 import { denyIfNoPerm } from '#core/perms.js';
 import { notice, send } from '#core/ui.js';
+import { journaliser } from '../../Utils/moderation.js';
+import { estTicket } from '../../Utils/ticket.js';
 
 export const command = {
 	name: 'rename',
-	helpname: 'rename <message>',
-	description: 'Permet de renommer un ticket',
-	help: 'rename <message>',
+	helpname: 'rename <nom>',
+	description: 'Renomme le ticket',
+	help: "rename <nom>\nÀ taper dans le ticket. Discord limite le renommage d'un salon à deux fois par tranche de dix minutes.",
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
-
-		if (!args[0]) {
-			return;
+		if (!(await estTicket(message.channel.id))) {
+			return send(message.channel, notice('Cette commande se tape dans un ticket.', config.color));
 		}
 
-		db.get('SELECT channelId FROM ticketchannel WHERE channelId = ?', [message.channel.id], async (err, row) => {
-			if (err) {
-				console.error(err);
-				return;
-			}
-			if (!row) {
-				return send(message.channel, notice("Ce salon n’est pas un ticket.", config.color));
-			}
+		const nom = args.join(' ').trim();
+		if (!nom) {
+			return send(message.channel, notice(`Usage : \`${config.prefix}rename <nom>\``, config.color));
+		}
 
-			const anc = message.channel.name;
-			const nouv = args.join(' ');
+		const ancien = message.channel.name;
 
-			await message.channel.setName(nouv).catch(() => { });
+		// setName attend en silence quand Discord limite le débit : on borne
+		// l'attente pour prévenir au lieu de laisser la commande sans réponse.
+		const renomme = await Promise.race([
+			message.channel.setName(nom).then(() => true).catch(() => false),
+			new Promise((resolve) => setTimeout(() => resolve(null), 5000))
+		]);
 
-			const embed = new EmbedBuilder()
-				.setDescription(`Le ticket a été renommé en ${nouv}`)
-				.setColor(config.color);
+		if (renomme === null) {
+			return send(message.channel, notice('Discord limite le renommage : deux fois par tranche de dix minutes. Le nouveau nom sera appliqué dès que possible.', config.color));
+		}
+		if (!renomme) {
+			return send(message.channel, notice("Le ticket n'a pas pu être renommé.", config.color));
+		}
 
-			message.reply({ embeds: [embed], allowedMentions: { repliedUser: false } });
-
-			const logs = new Discord.EmbedBuilder()
-				.setColor(config.color)
-				.setDescription(`<@${message.author.id}> a renommé le salon ${anc} en ${nouv}`)
-				.setTimestamp();
-
-			sendLog(message.guild, logs, 'ticketlog');
-		});
+		send(message.channel, notice(`Ticket renommé : **${message.channel.name}**`, config.color));
+		journaliser(message.guild, config, `<@${message.author.id}> a renommé le ticket ${ancien} en ${message.channel.name}`, 'ticketlog');
 	},
-}
+};
