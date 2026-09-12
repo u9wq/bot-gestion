@@ -111,3 +111,19 @@ export async function denyIfNoPerm(message, commandName, config) {
 	setTimeout(() => msg.delete().catch(() => { }), 2000);
 	return true;
 }
+
+/**
+ * Meme controle, mais depuis une interaction (bouton, menu, modale).
+ *
+ * checkPerm attend un message : il lit author, member et guild. Une interaction
+ * expose les memes donnees sous d'autres noms, d'ou cette adaptation. Passer le
+ * nom d'une commande existante fait heriter le composant de ses droits, sans
+ * second systeme de permissions a configurer.
+ */
+export function checkPermInteraction(interaction, commandName, config) {
+	return checkPerm({
+		author: interaction.user,
+		member: interaction.member,
+		guild: interaction.guild
+	}, commandName, config);
+}

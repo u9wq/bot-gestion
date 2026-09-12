@@ -4,6 +4,7 @@ import { EmbedBuilder } from "discord.js";
 import config from '#core/config.js';
 import sendLog from "../../Events/sendlog.js";
 import { denyIfNoPerm } from '#core/perms.js';
+import { archiverTicket } from '#core/transcript.js';
 
 export const command = {
 	name: 'close',
@@ -30,6 +31,11 @@ export const command = {
 				.setTimestamp();
 
 			sendLog(message.guild, embed, 'ticketlog');
+
+			// Meme archivage que le bouton : la conversation part dans les logs
+			// avant que le salon ne disparaisse.
+			await archiverTicket(message.channel, message.author, config);
+
 			message.channel.delete().catch(() => { });
 		});
 	},

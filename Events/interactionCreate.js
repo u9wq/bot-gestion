@@ -4,6 +4,8 @@ import db from "#core/db.js";
 import { panel, send, reply, accentFor, footerText } from "#core/ui.js";
 import { confessPanel, suggestPanel, refreshPanel } from "../Utils/panels.js";
 import { estActif } from "#core/modules.js";
+import { checkPermInteraction } from "#core/perms.js";
+import { archiverTicket } from "#core/transcript.js";
 import { lireTos, ecrireTos, MAX_TEXTE, MAX_TITRE } from "#core/tos.js";
 
 /**
@@ -325,10 +327,31 @@ ${suggestion}`,
 		}
 
 		if (interaction.isButton() && interaction.customId === 'ticket_close') {
-			db.run('DELETE FROM ticketchannel WHERE channelId = ?', [interaction.channel.id], (err) => {
+			// Le bouton herite des droits de la commande +close : sans ce controle,
+			// le client qui a ouvert le ticket pouvait le supprimer lui-meme.
+			if (!(await checkPermInteraction(interaction, 'close', config))) {
+				return interaction.reply({
+					content: "Seul le staff peut fermer ce ticket.",
+					flags: Discord.MessageFlags.Ephemeral
+				});
+			}
+
+			// Accuser reception avant tout : la collecte de l'historique depasse
+			// facilement les trois secondes accordees a une interaction, et une
+			// reponse apres la suppression du salon echouerait.
+			await interaction.reply({
+				content: 'Fermeture du ticket, archivage de la conversation…',
+				flags: Discord.MessageFlags.Ephemeral
+			}).catch(() => { });
+
+			const salon = interaction.channel;
+			await archiverTicket(salon, interaction.user, config);
+
+			db.run('DELETE FROM ticketchannel WHERE channelId = ?', [salon.id], (err) => {
 				if (err) console.error(err);
 			});
-			interaction.channel.delete().catch(() => { });
+
+			return salon.delete().catch(() => { });
 		}
 
 		if (interaction.isStringSelectMenu() && interaction.customId === 'ticket_select') {
