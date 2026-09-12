@@ -1,6 +1,6 @@
 import { ApplicationCommandOptionType } from 'discord.js';
-import db from '../Events/loadDatabase.js';
-import { panel, notice, send, reply, footerText, accentFor } from '../Utils/ui.js';
+import db from '#core/db.js';
+import { panel, notice, send, reply, accentFor, footerText } from '#core/ui.js';
 
 export const command = {
 	name: 'vouch',
@@ -11,13 +11,13 @@ export const command = {
 			type: ApplicationCommandOptionType.String,
 			name: 'service',
 			description: 'Le service',
-			required: true,
+			required: true
 		},
 		{
 			type: ApplicationCommandOptionType.String,
 			name: 'avis',
 			description: 'Votre avis',
-			required: true,
+			required: true
 		},
 		{
 			type: ApplicationCommandOptionType.String,
@@ -30,7 +30,7 @@ export const command = {
 				{ name: '3 / 5', value: '3' },
 				{ name: '4 / 5', value: '4' },
 				{ name: '5 / 5', value: '5' },
-			],
+			]
 		},
 	],
 	run: async (bot, interaction, args, config) => {
@@ -67,7 +67,7 @@ export const command = {
 
 		const carte = panel({
 			banner: config.vouchBanner,
-			title: `Avis #${total}`,
+			title: `${config.vouchTitre} #${total}`,
 			body: `Note ${note}/5 · <@${interaction.user.id}> · service \`${service}\`\n${quote}`,
 			accent: accentFor(config, 'vouch'),
 			footer: await footerText(interaction.guild, config, { updated: false })

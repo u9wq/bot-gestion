@@ -1,4 +1,4 @@
-import db from "./loadDatabase.js";
+import db from "#core/db.js";
 
 const types = {
 	modlog: '📁・mod-logs',

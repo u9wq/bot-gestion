@@ -1,5 +1,5 @@
-import db from "../../Events/loadDatabase.js";
-import { denyIfNoPerm } from '../../Utils/perms.js';
+import db from "#core/db.js";
+import { denyIfNoPerm } from '#core/perms.js';
 
 export const command = {
 	name: 'setjoin',

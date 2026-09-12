@@ -1,4 +1,4 @@
-import { panel, send, accentFor, footerText } from './ui.js';
+import { panel, send, accentFor, footerText } from '#core/ui.js';
 
 const LIBELLES = {
 	ban: 'Bannissement',

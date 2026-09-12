@@ -1,19 +1,8 @@
 import { ChannelType, PermissionFlagsBits, AuditLogEvent, EmbedBuilder } from 'discord.js';
 import sendLog from "./sendlog.js";
-import config from '../Utils/config.js';
-import db from "./loadDatabase.js";
-
-const bypass = async (userId) => {
-	if (config.owners && config.owners.includes(userId)) return true;
-	return new Promise((resolve) => {
-		db.get('SELECT id FROM owner WHERE id = ?', [userId], (err, row) => {
-			if (row) return resolve(true);
-			db.get('SELECT id FROM whitelist WHERE id = ?', [userId], (err2, row2) => {
-				resolve(!!row2);
-			});
-		});
-	});
-};
+import config from '#core/config.js';
+import db from "#core/db.js";
+import { estExempt } from '#core/perms.js';
 
 export default {
 	name: 'channelDelete',
@@ -33,7 +22,7 @@ export default {
 				if (!deleteLog) return;
 
 				const executor = deleteLog.executor;
-				if (await bypass(executor.id)) return;
+				if (await estExempt(executor.id, config)) return;
 
 				db.get('SELECT channels FROM logs WHERE guild = ?', [channel.guild.id], async (err, row) => {
 					if (err || !row?.channels) return;

@@ -1,7 +1,7 @@
 import { EmbedBuilder } from 'discord.js';
 import path from 'node:path';
 import { GiveawaysManager } from 'discord-giveaways';
-import { RACINE } from '../Utils/config.js';
+import { RACINE } from '#core/config.js';
 
 /**
  * Branche le gestionnaire de giveaways et le récapitulatif de fin de tirage.

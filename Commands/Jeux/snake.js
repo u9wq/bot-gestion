@@ -1,6 +1,6 @@
-import config from '../../Utils/config.js';
+import config from '#core/config.js';
 import SnakeGame from '../../Games/SnakeGame.js';
-import { denyIfNoPerm } from '../../Utils/perms.js';
+import { denyIfNoPerm } from '#core/perms.js';
 
 export const command = {
 	name: 'snake',

@@ -1,5 +1,5 @@
 import { ActivityType } from 'discord.js';
-import db from '../Events/loadDatabase.js';
+import db from '#core/db.js';
 
 export const ACTIVITY_TYPES = {
 	listen: ActivityType.Listening,

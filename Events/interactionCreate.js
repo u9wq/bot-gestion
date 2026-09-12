@@ -1,8 +1,31 @@
 import { ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } from 'discord.js';
 import Discord from "discord.js"
-import db from "./loadDatabase.js";
-import { panel, send, reply, footerText, accentFor } from "../Utils/ui.js";
+import db from "#core/db.js";
+import { panel, send, reply, accentFor, footerText } from "#core/ui.js";
 import { confessPanel, suggestPanel, refreshPanel } from "../Utils/panels.js";
+import { estActif } from "#core/modules.js";
+import { lireTos, ecrireTos, MAX_TEXTE, MAX_TITRE } from "#core/tos.js";
+
+/**
+ * Rattachement des identifiants de composants à leur module.
+ * Sans ce filtre, un panneau laissé en place par un ancien déploiement
+ * continuerait de répondre pour un module que le client n'a pas acheté.
+ * Le premier préfixe qui correspond gagne ; un identifiant inconnu passe,
+ * pour qu'un composant ajouté plus tard ne soit pas bloqué silencieusement.
+ */
+const MODULE_PAR_PREFIXE = [
+	['confess_', 'utilitaires'],
+	['suggest_', 'utilitaires'],
+	['giveaway_', 'giveaways'],
+	['cbutton', 'antiraid'],
+	['ticket_', 'tickets'],
+	['tos_', 'tickets']
+];
+
+function composantAutorise(customId) {
+	const entree = MODULE_PAR_PREFIXE.find(([prefixe]) => customId.startsWith(prefixe));
+	return entree ? estActif(entree[1]) : true;
+}
 
 async function createTicket(interaction, optiontxt, roleIds, config, db) {
 	const existing = interaction.guild.channels.cache.find(c =>
@@ -23,18 +46,18 @@ async function createTicket(interaction, optiontxt, roleIds, config, db) {
 		const permissionOverwrites = [
 			{
 				id: interaction.guild.roles.everyone.id,
-				deny: ["ViewChannel"],
+				deny: ["ViewChannel"]
 			},
 			{
 				id: interaction.user.id,
-				allow: ["ViewChannel", "SendMessages", "ReadMessageHistory"],
+				allow: ["ViewChannel", "SendMessages", "ReadMessageHistory"]
 			},
 		];
 
 		(roleIds || []).forEach(roleId => {
 			permissionOverwrites.push({
 				id: roleId,
-				allow: ["ViewChannel", "SendMessages", "ReadMessageHistory"],
+				allow: ["ViewChannel", "SendMessages", "ReadMessageHistory"]
 			});
 		});
 
@@ -43,7 +66,7 @@ async function createTicket(interaction, optiontxt, roleIds, config, db) {
 			type: 0,
 			topic: `${optiontxt} - ${interaction.user.username}`,
 			parent: category,
-			permissionOverwrites,
+			permissionOverwrites
 		});
 
 		db.run('INSERT INTO ticketchannel (channelId) VALUES (?)', [ticketChannel.id], (err) => { if (err) console.error(err); });
@@ -52,20 +75,19 @@ async function createTicket(interaction, optiontxt, roleIds, config, db) {
 
 		const close = new ButtonBuilder()
 			.setCustomId('ticket_close')
-			.setLabel('Fermer le ticket')
+			.setLabel(config.ticketBoutonFermer)
 			.setEmoji('🔒')
 			.setStyle(ButtonStyle.Danger);
 
-		const footer = await footerText(interaction.guild, config, { updated: false });
 
 		await send(ticketChannel, panel({
 			title: `Ticket · ${optiontxt}`,
 			body: `Ouvert par <@${interaction.user.id}>${mentionRoles ? ` · ${mentionRoles}` : ''}
 
-Expliquez votre problème, un membre du staff va vous répondre.`,
+${config.ticketOuvertTexte}`,
 			accent: accentFor(config, 'ticket'),
 			accessory: close,
-			footer: `${footer} · ouvert <t:${Math.floor(Date.now() / 1000)}:R>`
+			footer: await footerText(interaction.guild, config, { updated: false })
 		}), {
 			allowedMentions: { users: [interaction.user.id], roles: roleIds || [] }
 		});
@@ -80,6 +102,10 @@ export default {
 
 		if (interaction.isCommand()) {
 			const cmd = bot.slashCommands.get(interaction.commandName);
+			// La commande peut avoir disparu du bot (module retiré) alors que
+			// Discord l'affiche encore : sans cette garde, cmd.run lève une erreur.
+			if (!cmd) return;
+
 			const args = [];
 			for (let option of interaction.options.data) {
 				if (option.type === 1) {
@@ -91,6 +117,61 @@ export default {
 			}
 			cmd.run(bot, interaction, args, config);
 			return;
+		}
+
+		if (interaction.customId && !composantAutorise(interaction.customId)) return;
+
+		// Edition des conditions de service : le bouton pose par +settos ouvre une
+		// modale pre-remplie avec le texte en vigueur.
+		if (interaction.isButton() && interaction.customId === 'tos_edit') {
+			const { titre, texte } = await lireTos(interaction.guild.id);
+
+			const modal = new ModalBuilder()
+				.setCustomId('tos_modal')
+				.setTitle('Conditions de service');
+
+			const champTitre = new TextInputBuilder()
+				.setCustomId('tos_titre')
+				.setLabel('Titre')
+				.setStyle(TextInputStyle.Short)
+				.setMaxLength(MAX_TITRE)
+				.setRequired(true)
+				.setValue(titre);
+
+			const champTexte = new TextInputBuilder()
+				.setCustomId('tos_texte')
+				.setLabel('Conditions')
+				.setStyle(TextInputStyle.Paragraph)
+				.setMaxLength(MAX_TEXTE)
+				.setRequired(true)
+				.setValue(texte);
+
+			modal.addComponents(
+				new ActionRowBuilder().addComponents(champTitre),
+				new ActionRowBuilder().addComponents(champTexte)
+			);
+
+			return interaction.showModal(modal);
+		}
+
+		if (interaction.isModalSubmit() && interaction.customId === 'tos_modal') {
+			const titre = interaction.fields.getTextInputValue('tos_titre').trim();
+			const texte = interaction.fields.getTextInputValue('tos_texte').trim();
+
+			try {
+				await ecrireTos(interaction.guild.id, titre, texte);
+			} catch (error) {
+				console.error('[TOS] enregistrement impossible :', error.message);
+				return interaction.reply({
+					content: "Les conditions n'ont pas pu être enregistrées.",
+					flags: Discord.MessageFlags.Ephemeral
+				});
+			}
+
+			return interaction.reply({
+				content: `Conditions enregistrées, ${texte.length} caractères. Elles s'affichent avec \`${config.prefix}tos\` dans un ticket.`,
+				flags: Discord.MessageFlags.Ephemeral
+			});
 		}
 
 		if (interaction.isButton() && interaction.customId === 'confess_open') {
@@ -187,7 +268,7 @@ export default {
 					const unlockTimestamp = Math.floor((Date.now() + remaining) / 1000);
 					return interaction.reply({
 						content: `Tu pourras refaire une suggestion <t:${unlockTimestamp}:R>.`,
-						flags: Discord.MessageFlags.Ephemeral,
+						flags: Discord.MessageFlags.Ephemeral
 					});
 				}
 			}

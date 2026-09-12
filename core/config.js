@@ -21,7 +21,21 @@ import { fileURLToPath } from 'node:url';
 export const RACINE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const CHEMIN_CONFIG = path.join(RACINE, 'config.json');
 
-const DEFAUTS = {
+/**
+ * Version du produit, lue depuis package.json.
+ * Affichée au démarrage et dans +config : sans elle, tout support à distance
+ * commence par « quelle version tournez-vous ? » sans moyen de répondre.
+ */
+export const VERSION = (() => {
+	try {
+		const brut = fs.readFileSync(path.join(RACINE, 'package.json'), 'utf8');
+		return JSON.parse(brut).version || 'inconnue';
+	} catch {
+		return 'inconnue';
+	}
+})();
+
+export const DEFAUTS = {
 	prefix: '+',
 	color: '#ED4245',
 	owners: [],
@@ -37,11 +51,30 @@ const DEFAUTS = {
 	suggestColor: '',
 	sanctionColor: '',
 	dmOnSanction: true,
+
+	// Textes des panneaux publics. Les valeurs par defaut reprennent mot pour mot
+	// ce qui etait fige dans le code : une installation existante ne bouge pas.
+	confessTitre: 'Confessions',
+	confessDescription: 'Clique sur le bouton ci-dessous pour envoyer une confession anonyme.',
+	confessBouton: 'Se confesser',
+	suggestTitre: 'Suggestions',
+	suggestDescription: 'Clique sur le bouton ci-dessous pour proposer une idée.',
+	suggestBouton: 'Faire une suggestion',
+	ticketOuvertTexte: 'Expliquez votre problème, un membre du staff va vous répondre.',
+	ticketBoutonFermer: 'Fermer le ticket',
+	captchaBouton: 'Se vérifier',
+	vouchTitre: 'Avis',
 	ctitre: 'Vérification',
 	cdescription: 'Clique sur le bouton pour accéder au serveur.',
 	ccolor: '#ED4245',
 	cimage: '',
-	cemoji: ''
+	cemoji: '',
+
+	// Modules livrés sur cette instance. null = tous, pour que les config.json
+	// existants continuent de fonctionner sans être touchés.
+	modules: null,
+	// À true, une commande non livrée répond au lieu de rester muette (upsell).
+	modulesTeasing: false
 };
 
 function depuisEnvironnement() {
@@ -50,12 +83,18 @@ function depuisEnvironnement() {
 		.map((id) => id.trim())
 		.filter(Boolean);
 
+	const modules = (process.env.MODULES || '')
+		.split(',')
+		.map((cle) => cle.trim())
+		.filter(Boolean);
+
 	return {
 		...DEFAUTS,
 		prefix: process.env.PREFIX || DEFAUTS.prefix,
 		color: process.env.COLOR || DEFAUTS.color,
 		guildId: process.env.GUILD_ID || DEFAUTS.guildId,
-		owners
+		owners,
+		modules: modules.length ? modules : DEFAUTS.modules
 	};
 }
 
@@ -113,6 +152,19 @@ function charger() {
 			'Renseignez la variable OWNERS dans le panneau (identifiants séparés par des virgules),',
 			'ou la clé "owners" dans config.json.'
 		]);
+	}
+
+	// Les modules ne sont pas modifiables par une commande : contrairement au
+	// préfixe ou à la couleur, la variable du panneau peut donc primer sur
+	// config.json sans risque d'écraser un choix fait par le client. C'est ce qui
+	// permet de changer l'offre d'une instance en une variable, sans toucher aux
+	// fichiers, et de diagnostiquer à distance.
+	if (process.env.MODULES !== undefined) {
+		const depuisPanneau = process.env.MODULES
+			.split(',')
+			.map((cle) => cle.trim())
+			.filter(Boolean);
+		config.modules = depuisPanneau.length ? depuisPanneau : null;
 	}
 
 	return config;

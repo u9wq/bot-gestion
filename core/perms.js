@@ -14,7 +14,33 @@
  *
  * Ce module a remplace 89 copies identiques de cette logique, une par commande.
  */
-import db from '../Events/loadDatabase.js';
+import db from '#core/db.js';
+
+/**
+ * Un utilisateur échappe-t-il aux protections automatiques ?
+ *
+ * Distinct de checkPerm : celui-ci répond « a le droit de lancer telle
+ * commande », celui-là « ne doit pas être sanctionné par l'antiraid ».
+ *
+ * Cette fonction remplace six copies quasi identiques (channelCreate,
+ * channelDelete, guildUpdate, guildMemberUpdate, webhooksUpdate,
+ * messageCreate). La copie de messageCreate omettait le test sur
+ * config.owners : un owner déclaré dans config.json mais absent de la table
+ * owner était donc exempté de l'antiwebhook mais pas de l'antispam.
+ * L'unification corrige cette incohérence.
+ */
+export async function estExempt(userId, config) {
+	if (config?.owners?.includes(userId)) return true;
+
+	return new Promise((resolve) => {
+		db.get('SELECT id FROM owner WHERE id = ?', [userId], (err, row) => {
+			if (row) return resolve(true);
+			db.get('SELECT id FROM whitelist WHERE id = ?', [userId], (err2, row2) => {
+				resolve(!!row2);
+			});
+		});
+	});
+}
 
 export async function checkPerm(message, commandName, config) {
 	if (config.owners.includes(message.author.id)) return true;
@@ -80,7 +106,7 @@ export async function checkPerm(message, commandName, config) {
 export async function denyIfNoPerm(message, commandName, config) {
 	if (await checkPerm(message, commandName, config)) return false;
 
-	const { notice, send } = await import('./ui.js');
+	const { notice, send } = await import('#core/ui.js');
 	const msg = await send(message.channel, notice("Vous n'avez pas la permission d'utiliser cette commande", config.color));
 	setTimeout(() => msg.delete().catch(() => { }), 2000);
 	return true;

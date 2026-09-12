@@ -11,8 +11,15 @@ export default {
 		console.log(`[INVITE] https://discord.com/oauth2/authorize?client_id=${client.user.id}&permissions=8&scope=bot`);
 
 		// Mono-serveur : on quitte toute guilde qui n'est pas celle configurée.
+		// On journalise chaque départ : sans ce message, un GUILD_ID mal saisi fait
+		// quitter le serveur du client sans qu'il comprenne pourquoi.
 		for (const guild of client.guilds.cache.values()) {
 			if (guild.id !== config.guildId) {
+				console.warn(
+					`\x1b[33m[GUILD] Départ de "${guild.name}" (${guild.id}) : ` +
+					`ce bot est configuré pour le serveur ${config.guildId} uniquement.\x1b[0m`
+				);
+				console.warn('        Corrigez GUILD_ID dans le panneau si ce départ est une erreur.');
 				await guild.leave().catch(() => { });
 			}
 		}

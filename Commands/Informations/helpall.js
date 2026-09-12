@@ -1,8 +1,8 @@
 import { EmbedBuilder } from 'discord.js';
-import db from '../../Events/loadDatabase.js';
-import config from '../../Utils/config.js';
+import db from '#core/db.js';
+import config from '#core/config.js';
 import * as Discord from "discord.js";
-import { denyIfNoPerm } from '../../Utils/perms.js';
+import { denyIfNoPerm } from '#core/perms.js';
 
 export const command = {
 	name: 'helpall',

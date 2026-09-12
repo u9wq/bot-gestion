@@ -1,7 +1,7 @@
 import { ChannelType, PermissionsBitField, EmbedBuilder } from 'discord.js';
 import sendLog from "./sendlog.js";
-import config from '../Utils/config.js';
-import db from './loadDatabase.js';
+import config from '#core/config.js';
+import db from '#core/db.js';
 
 export default {
 	name: 'voiceStateUpdate',

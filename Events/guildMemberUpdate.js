@@ -1,19 +1,8 @@
 import { AuditLogEvent, EmbedBuilder } from 'discord.js';
 import sendLog from "./sendlog.js";
-import config from '../Utils/config.js';
-import db from "./loadDatabase.js";
-
-const bypass = async (userId) => {
-	if (config.owners && config.owners.includes(userId)) return true;
-	return new Promise((resolve) => {
-		db.get('SELECT id FROM owner WHERE id = ?', [userId], (err, row) => {
-			if (row) return resolve(true);
-			db.get('SELECT id FROM whitelist WHERE id = ?', [userId], (err2, row2) => {
-				resolve(!!row2);
-			});
-		});
-	});
-};
+import config from '#core/config.js';
+import db from "#core/db.js";
+import { estExempt } from '#core/perms.js';
 
 
 export default {
@@ -41,7 +30,7 @@ export default {
 				const executor = roleChange.executor;
 				const memberExecutor = await newMember.guild.members.fetch(executor.id).catch(() => null);
 
-				if (!memberExecutor || await bypass(executor.id)) return;
+				if (!memberExecutor || await estExempt(executor.id, config)) return;
 
 				db.get('SELECT punition FROM punish WHERE guild = ? AND module = ?', [newMember.guild.id, 'antirole'], async (err2, row2) => {
 					const sanction = row2?.punition || 'derank';

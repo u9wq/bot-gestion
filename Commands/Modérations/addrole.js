@@ -1,8 +1,8 @@
 import * as Discord from "discord.js";
 import { EmbedBuilder } from "discord.js";
-import config from '../../Utils/config.js';
+import config from '#core/config.js';
 import sendLog from "../../Events/sendlog.js";
-import { denyIfNoPerm } from '../../Utils/perms.js';
+import { denyIfNoPerm } from '#core/perms.js';
 
 export const command = {
 	name: 'addrole',

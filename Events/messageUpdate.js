@@ -1,5 +1,5 @@
 import Discord from "discord.js"
-import config from '../Utils/config.js';
+import config from '#core/config.js';
 import sendLog from "./sendlog.js";
 
 export default {

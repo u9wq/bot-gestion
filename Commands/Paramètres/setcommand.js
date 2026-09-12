@@ -1,8 +1,6 @@
-import db from "../../Events/loadDatabase.js";
-import fs from "fs"
-import path from "path";
-import config, { RACINE } from '../../Utils/config.js';
-import { denyIfNoPerm } from '../../Utils/perms.js';
+import db from "#core/db.js";
+import config from '#core/config.js';
+import { denyIfNoPerm } from '#core/perms.js';
 
 export const command = {
 	name: 'setcommand',
@@ -35,29 +33,26 @@ export const command = {
 			return
 		}
 
-		const commandExists = async (commandName) => {
-			const dossierCommandes = path.join(RACINE, 'Commands');
-			const commandFolders = fs.readdirSync(dossierCommandes).filter((file) => fs.statSync(path.join(dossierCommandes, file)).isDirectory());
-			for (const folder of commandFolders) {
-				const commandFiles = fs.readdirSync(path.join(dossierCommandes, folder)).filter(file => file.endsWith('.js'));
-				for (const file of commandFiles) {
-					const cmd = (await import(`../../Commands/${folder}/${file}`)).command;
-					if (cmd.help && cmd.help.name.toLowerCase() === commandName) {
-						return true;
-					}
-				}
-			}
-			return false;
-		};
+		// La validation lit bot.commands plutôt que le disque. L'ancienne version
+		// testait cmd.help.name alors que help est une chaîne (donc toujours
+		// undefined) et s'appelait sans await (donc toujours truthy) : n'importe
+		// quel nom était accepté puis inséré dans cmdperm.
+		// bot.commands accepte aussi les alias et exclut d'office les commandes
+		// des modules non livrés sur cette instance.
+		const inconnues = commands.filter((nom) => !bot.commands.has(nom));
 
-		for (const command of commands) {
-			if (!commandExists(command)) {
-				return
-			}
+		if (inconnues.length) {
+			return message.reply(
+				`La/Les commande(s) \`${inconnues.join(', ')}\` n'existe(nt) pas.`
+			).then((m) => setTimeout(() => m.delete().catch(() => { }), 5000));
 		}
 
+		// On enregistre le nom canonique : sinon un alias et son nom créeraient
+		// deux lignes distinctes dans cmdperm pour la même commande.
+		const canoniques = [...new Set(commands.map((nom) => bot.commands.get(nom).name))];
+
 		for (const permLevel of permLevels) {
-			for (const command of commands) {
+			for (const command of canoniques) {
 				db.get(
 					'SELECT * FROM cmdperm WHERE perm = ? AND command = ? AND guild = ?',
 					[permLevel, command, message.guild.id],
@@ -84,6 +79,6 @@ export const command = {
 				);
 			}
 		}
-		message.reply(`La/Les commande \`${commands.join(', ')}\` a/ont été ajouté à/aux permission \`${permLevels.join(', ')}\`.`);
+		message.reply(`La/Les commande \`${canoniques.join(', ')}\` a/ont été ajouté à/aux permission \`${permLevels.join(', ')}\`.`);
 	},
 }

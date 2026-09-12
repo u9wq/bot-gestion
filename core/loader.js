@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { RACINE } from '../Utils/config.js';
+import { RACINE } from '#core/config.js';
 
 /**
  * Liste récursivement les fichiers .js d'un dossier.

@@ -7,7 +7,12 @@ const __dirname = path.dirname(__filename);
 
 const sqlite3 = _sqlite3.verbose();
 
-const dbPath = path.join(__dirname, '../database.sqlite3');
+// DB_PATH permet de pointer une base jetable : indispensable pour que les tests
+// et un serveur de démonstration ne touchent pas la base d'une instance réelle.
+// Non renseignée, on garde la base à la racine du projet, comme avant.
+const dbPath = process.env.DB_PATH
+	? path.resolve(process.env.DB_PATH)
+	: path.join(__dirname, '../database.sqlite3');
 const db = new sqlite3.Database(dbPath, (err) => {
 	if (err) {
 		console.error('Database connection error:', err);
@@ -54,6 +59,7 @@ const dbcreate = () => {
 			`CREATE TABLE IF NOT EXISTS panelfooter (guild TEXT PRIMARY KEY, name TEXT)`,
 			`CREATE TABLE IF NOT EXISTS botpresence (id INTEGER PRIMARY KEY CHECK (id = 1), type TEXT, text TEXT, url TEXT, status TEXT)`,
 			`CREATE TABLE IF NOT EXISTS vouchchannel (guild TEXT PRIMARY KEY, channel TEXT)`,
+			`CREATE TABLE IF NOT EXISTS tos (guild TEXT PRIMARY KEY, titre TEXT, texte TEXT)`,
 			`CREATE TABLE IF NOT EXISTS antiraid (
   guild TEXT PRIMARY KEY, 
   antilink INTEGER DEFAULT 0, 

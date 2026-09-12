@@ -1,4 +1,4 @@
-import { denyIfNoPerm } from '../../Utils/perms.js';
+import { denyIfNoPerm } from '#core/perms.js';
 
 export const command = {
 	name: 'say',

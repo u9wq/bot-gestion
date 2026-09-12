@@ -1,4 +1,4 @@
-import db from './loadDatabase.js';
+import db from '#core/db.js';
 import { ChannelType } from 'discord.js';
 
 const lastUpdate = new Map();

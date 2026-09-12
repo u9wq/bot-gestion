@@ -1,5 +1,6 @@
-import db from "../../Events/loadDatabase.js";
-import { denyIfNoPerm } from '../../Utils/perms.js';
+import db from "#core/db.js";
+import { denyIfNoPerm } from '#core/perms.js';
+import { invaliderCacheSoutien } from '../../Events/presenceUpdate.js';
 
 export const command = {
 	name: 'soutien',
@@ -10,6 +11,7 @@ export const command = {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
 		if (args[0] && args[0].toLowerCase() === 'clear') {
+			invaliderCacheSoutien(message.guild.id);
 			db.run('DELETE FROM soutien WHERE guild = ?', [message.guild.id], (err) => {
 				if (err) return message.reply("Une erreur est survenue lors du clear.");
 				return message.reply("Le soutien est désactivé.");
@@ -31,6 +33,7 @@ export const command = {
 			[],
 			(err) => {
 				if (err) return message.reply("Une erreur est survenue.");
+				invaliderCacheSoutien(message.guild.id);
 				db.run(
 					`INSERT OR REPLACE INTO soutien (guild, id, texte) VALUES (?, ?, ?)`,
 					[message.guild.id, role.id, text],

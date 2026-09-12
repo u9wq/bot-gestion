@@ -1,5 +1,5 @@
-import { denyIfNoPerm } from '../../Utils/perms.js';
-import { notice, send } from '../../Utils/ui.js';
+import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 import { STATUSES, savePresence, applyPresence } from '../../Utils/presence.js';
 
 export const command = {

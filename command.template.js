@@ -4,8 +4,8 @@
  *
  * Copiez-le, renommez-le, et adaptez les champs ci-dessous.
  */
-import { denyIfNoPerm } from './Utils/perms.js';
-import { notice, send } from './Utils/ui.js';
+import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	// Nom d'appel de la commande, sans le préfixe. Doit être unique.

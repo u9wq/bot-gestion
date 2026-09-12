@@ -1,5 +1,5 @@
-import config, { sauvegarder } from '../../Utils/config.js';
-import { denyIfNoPerm } from '../../Utils/perms.js';
+import config, { sauvegarder } from '#core/config.js';
+import { denyIfNoPerm } from '#core/perms.js';
 
 export const command = {
 	name: 'prefix',

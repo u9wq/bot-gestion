@@ -1,4 +1,4 @@
-import db from '../Events/loadDatabase.js';
+import db from '#core/db.js';
 
 export const readChannels = (guildId) => new Promise((resolve) => {
 	db.get('SELECT channels FROM logs WHERE guild = ?', [guildId], (err, row) => {

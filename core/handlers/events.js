@@ -1,5 +1,5 @@
-import config from '../Utils/config.js';
-import { listeFichiers, importer } from './loader.js';
+import config from '#core/config.js';
+import { listeFichiers, importer } from '#core/loader.js';
 
 export default async (bot) => {
 	let charges = 0;
@@ -10,7 +10,7 @@ export default async (bot) => {
 			const module = await importer(fichier);
 			const event = module.default;
 
-			// loadDatabase.js et sendlog.js sont des modules utilitaires, pas des événements
+			// sendlog.js et updateStats.js sont des modules utilitaires, pas des événements
 			if (!event?.name || typeof event.execute !== 'function') continue;
 
 			const relais = (...args) => {

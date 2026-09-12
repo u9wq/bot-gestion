@@ -1,42 +1,47 @@
-import { denyIfNoPerm } from '../../Utils/perms.js';
-import { getFooterName, setFooterName, clearFooterName, notice, send } from '../../Utils/ui.js';
+import { denyIfNoPerm } from '#core/perms.js';
+import { getFooterName, setFooterName, clearFooterName, notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'setfooter',
-	helpname: 'setfooter <nom/reset>',
+	helpname: 'setfooter <nom/off>',
 	aliases: ['footer'],
 	description: 'Permet de choisir le nom affiché dans le bas des panneaux',
-	help: 'setfooter <nom/reset>\nSans argument, affiche le nom actuel. `reset` remet le nom du serveur.',
+	help: "setfooter <nom/off>\nDésactivé par défaut : aucun panneau n'affiche de bas de page tant qu'aucun nom n'est défini.\nSans argument, affiche l'état actuel.",
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
-		const current = await getFooterName(message.guild, config);
+		const actuel = await getFooterName(message.guild, config);
 
 		if (!args[0]) {
 			return send(message.channel, notice(
-				`Nom actuel du footer : **${current}**\nPour le changer : \`${config.prefix}setfooter <nom>\``,
+				actuel
+					? `Bas de page actif : **${actuel}**\nPour le retirer : \`${config.prefix}setfooter off\``
+					: `Bas de page désactivé, aucun panneau n'en affiche.\nPour l'activer : \`${config.prefix}setfooter <nom>\``,
 				config.color
 			));
 		}
 
-		if (args[0].toLowerCase() === 'reset') {
+		if (['off', 'reset', 'none'].includes(args[0].toLowerCase())) {
+			if (!actuel) {
+				return send(message.channel, notice('Le bas de page est déjà désactivé.', config.color));
+			}
 			await clearFooterName(message.guild);
 			return send(message.channel, notice(
-				`Le footer utilise à nouveau le nom par défaut : **${await getFooterName(message.guild, config)}**`,
+				"Bas de page désactivé. Plus aucun panneau n'en affichera.",
 				config.color
 			));
 		}
 
-		const name = args.join(' ').trim();
+		const nom = args.join(' ').trim();
 
-		if (name.length > 60) {
-			return send(message.channel, notice('Le nom du footer ne peut pas dépasser 60 caractères.', config.color));
+		if (nom.length > 60) {
+			return send(message.channel, notice('Le nom ne peut pas dépasser 60 caractères.', config.color));
 		}
 
-		await setFooterName(message.guild, name);
+		await setFooterName(message.guild, nom);
 
 		return send(message.channel, notice(
-			`Le footer affichera désormais : **${name}**\n-# ${name} · MAJ <t:${Math.floor(Date.now() / 1000)}:R>`,
+			`Bas de page activé.\n-# ${nom} · MAJ <t:${Math.floor(Date.now() / 1000)}:R>`,
 			config.color
 		));
 	},

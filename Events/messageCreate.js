@@ -1,33 +1,34 @@
-import config from '../Utils/config.js';
+import config from '#core/config.js';
 import { auditCommand } from "../Utils/audit.js";
 import { EmbedBuilder } from "discord.js";
-import db from "./loadDatabase.js";
+import db from "#core/db.js";
+import { estActif } from "#core/modules.js";
+import { estExempt } from '#core/perms.js';
+
+const ANTIRAID_LIVRE = estActif('antiraid');
 const spamMap = new Map();
 
 export default {
 	name: 'messageCreate',
 	async execute(message, bot, config) {
 		if (!message.guild || message.author.bot) return;
-		await al(message);
-		await antiEveryone(message);
-		await antispam(message);
+
+		// Sans cette garde, chaque message déclenche jusqu'à neuf SELECT même
+		// quand toutes les protections sont désactivées : les modules antiraid
+		// se lisent en base à chaque appel. On coupe à la racine quand le module
+		// n'est pas livré sur l'instance.
+		if (ANTIRAID_LIVRE) {
+			await al(message);
+			await antiEveryone(message);
+			await antispam(message);
+		}
+
 		await handleCommands(message, bot, config);
 	},
 };
 
-const bypass = async (userId) => {
-	return await new Promise(resolve => {
-		db.get('SELECT id FROM owner WHERE id = ?', [userId], (err, row) => {
-			if (row) return resolve(true);
-			db.get('SELECT id FROM whitelist WHERE id = ?', [userId], (err2, row2) => {
-				resolve(!!row2);
-			});
-		});
-	});
-};
-
 const al = async (message) => {
-	if (await bypass(message.author.id)) return;
+	if (await estExempt(message.author.id, config)) return;
 
 	db.get('SELECT antilink, type FROM antiraid WHERE guild = ?', [message.guild.id], (err, row) => {
 		if (err) {
@@ -82,7 +83,7 @@ const al = async (message) => {
 
 
 const antiEveryone = async (message) => {
-	if (await bypass(message.author.id)) return;
+	if (await estExempt(message.author.id, config)) return;
 
 	db.get('SELECT antieveryone FROM antiraid WHERE guild = ?', [message.guild.id], async (err, row) => {
 		if (err || !row?.antieveryone) return;
@@ -119,7 +120,7 @@ const antiEveryone = async (message) => {
 
 
 const antispam = async (message) => {
-	const checkbypass = await bypass(message.author.id);
+	const checkbypass = await estExempt(message.author.id, config);
 	if (checkbypass) return;
 
 	db.get(
@@ -182,7 +183,7 @@ const antispam = async (message) => {
 						}
 					);
 				} catch (e) {
-					-console.error(e);
+					console.error(e);
 				}
 			}
 		}

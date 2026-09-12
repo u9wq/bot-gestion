@@ -1,7 +1,7 @@
 import { StringSelectMenuBuilder } from 'discord.js';
-import db from '../../Events/loadDatabase.js';
-import { denyIfNoPerm } from '../../Utils/perms.js';
-import { panel, notice, send, footerText, accentFor } from '../../Utils/ui.js';
+import db from '#core/db.js';
+import { denyIfNoPerm } from '#core/perms.js';
+import { panel, notice, send, accentFor, footerText } from '#core/ui.js';
 
 export const command = {
 	name: 'ticket',
@@ -49,5 +49,5 @@ export const command = {
 				footer: await footerText(message.guild, config)
 			}));
 		});
-	},
+	}
 };

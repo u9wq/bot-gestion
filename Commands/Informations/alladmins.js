@@ -1,5 +1,5 @@
 import { EmbedBuilder, PermissionsBitField } from 'discord.js';
-import { denyIfNoPerm } from '../../Utils/perms.js';
+import { denyIfNoPerm } from '#core/perms.js';
 
 export const command = {
 	name: 'alladmins',

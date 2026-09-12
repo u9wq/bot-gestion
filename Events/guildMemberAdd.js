@@ -1,6 +1,6 @@
 import { ActivityType } from 'discord.js';
 import { updateStats } from './updateStats.js';
-import db from './loadDatabase.js';
+import db from '#core/db.js';
 import { EmbedBuilder } from 'discord.js';
 import sendLog from './sendlog.js';
 

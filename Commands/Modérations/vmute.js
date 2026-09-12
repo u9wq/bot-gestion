@@ -1,10 +1,10 @@
 import * as Discord from "discord.js";
-import db from "../../Events/loadDatabase.js";
+import db from "#core/db.js";
 import { EmbedBuilder } from "discord.js";
-import config from '../../Utils/config.js';
+import config from '#core/config.js';
 import sendLog from "../../Events/sendlog.js";
 import ms from "ms";
-import { denyIfNoPerm } from '../../Utils/perms.js';
+import { denyIfNoPerm } from '#core/perms.js';
 import { prevenirMembre } from '../../Utils/sanction.js';
 
 export const command = {

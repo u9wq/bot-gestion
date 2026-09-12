@@ -1,7 +1,7 @@
 import { EmbedBuilder } from 'discord.js';
 import sendLog from '../Events/sendlog.js';
-import { checkPerm } from './perms.js';
-import { resolveColor } from './ui.js';
+import { checkPerm } from '#core/perms.js';
+import { resolveColor } from '#core/ui.js';
 
 export const COMMANDES_SENSIBLES = new Set([
 	// permissions et acces

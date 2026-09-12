@@ -1,6 +1,6 @@
-import db from "../../Events/loadDatabase.js";
-import { denyIfNoPerm } from '../../Utils/perms.js';
-import { notice, send } from '../../Utils/ui.js';
+import db from "#core/db.js";
+import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 import { confessPanel } from '../../Utils/panels.js';
 
 export const command = {

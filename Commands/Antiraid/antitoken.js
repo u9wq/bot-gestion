@@ -1,6 +1,6 @@
-import db from '../../Events/loadDatabase.js';
-import config from '../../Utils/config.js';
-import { denyIfNoPerm } from '../../Utils/perms.js';
+import db from '#core/db.js';
+import config from '#core/config.js';
+import { denyIfNoPerm } from '#core/perms.js';
 
 const JOURS_DEFAUT = 7;
 const JOURS_MIN = 1;

@@ -4,6 +4,10 @@
 	"owners": ["123456789012345678"],
 	"guildId": "123456789012345678",
 
+	"_modules": "null ou absent = tous les modules. Sinon un tableau, ex : [\"core\",\"moderation\",\"logs\"]",
+	"modules": null,
+	"modulesTeasing": false,
+
 	"ticketColor": "",
 	"vouchColor": "",
 	"confessColor": "",
@@ -22,5 +26,17 @@
 	"cdescription": "Clique sur le bouton pour accéder au serveur.",
 	"ccolor": "#ED4245",
 	"cimage": "",
-	"cemoji": ""
+	"cemoji": "",
+	"captchaBouton": "Se vérifier",
+
+	"_panneaux": "Textes des panneaux publics. Modifiables en jeu avec +config.",
+	"confessTitre": "Confessions",
+	"confessDescription": "Clique sur le bouton ci-dessous pour envoyer une confession anonyme.",
+	"confessBouton": "Se confesser",
+	"suggestTitre": "Suggestions",
+	"suggestDescription": "Clique sur le bouton ci-dessous pour proposer une idée.",
+	"suggestBouton": "Faire une suggestion",
+	"ticketOuvertTexte": "Expliquez votre problème, un membre du staff va vous répondre.",
+	"ticketBoutonFermer": "Fermer le ticket",
+	"vouchTitre": "Avis"
 }

@@ -1,9 +1,9 @@
 import * as Discord from "discord.js";
-import db from "../../Events/loadDatabase.js";
+import db from "#core/db.js";
 import { EmbedBuilder, ActionRowBuilder, ButtonBuilder } from "discord.js";
 import { formatDistanceToNow, parseISO, isToday, isYesterday } from 'date-fns'
 import { fr } from "date-fns/locale";
-import { denyIfNoPerm } from '../../Utils/perms.js';
+import { denyIfNoPerm } from '#core/perms.js';
 
 const sancparpage = 5;
 

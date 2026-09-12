@@ -1,6 +1,6 @@
 import Discord from "discord.js"
 import { EmbedBuilder } from "discord.js";
-import { denyIfNoPerm } from '../../Utils/perms.js';
+import { denyIfNoPerm } from '#core/perms.js';
 
 export const command = {
 	name: 'snipe',

@@ -1,7 +1,7 @@
 import { ButtonBuilder, ButtonStyle } from 'discord.js';
-import db from '../../Events/loadDatabase.js';
-import { denyIfNoPerm } from '../../Utils/perms.js';
-import { panel, notice, send, footerText } from '../../Utils/ui.js';
+import db from '#core/db.js';
+import { denyIfNoPerm } from '#core/perms.js';
+import { panel, notice, send, footerText } from '#core/ui.js';
 
 export const command = {
 	name: 'captcha',
@@ -35,7 +35,7 @@ export const command = {
 
 			const button = new ButtonBuilder()
 				.setCustomId('cbutton')
-				.setLabel('Se vérifier')
+				.setLabel(config.captchaBouton)
 				.setStyle(ButtonStyle.Success);
 
 			if (config.cemoji && config.cemoji.trim() !== '') {
@@ -51,5 +51,5 @@ export const command = {
 				footer: await footerText(message.guild, config)
 			}));
 		});
-	},
+	}
 }

@@ -1,6 +1,6 @@
 import { AuditLogEvent, EmbedBuilder } from 'discord.js';
 import { updateStats } from './updateStats.js';
-import config from '../Utils/config.js';
+import config from '#core/config.js';
 import sendLog from "./sendlog.js";
 
 export default {

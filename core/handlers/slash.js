@@ -1,10 +1,13 @@
-import { listeFichiers, importer } from './loader.js';
+import { listeFichiers, importer } from '#core/loader.js';
+import { cheminAutorise } from '#core/modules.js';
 
 export default async (bot) => {
 	const arrayOfSlashCommands = [];
 	let echecs = 0;
 
 	for (const fichier of listeFichiers('./SlashCommands')) {
+		if (!cheminAutorise(fichier)) continue;
+
 		try {
 			const { command } = await importer(fichier);
 

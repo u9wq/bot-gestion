@@ -15,7 +15,7 @@ import {
 	SeparatorSpacingSize,
 	MessageFlags
 } from 'discord.js';
-import db from '../Events/loadDatabase.js';
+import db from '#core/db.js';
 
 const DEFAULT_ACCENT = 0xED4245;
 
@@ -40,7 +40,9 @@ export function getFooterName(guild, config) {
 		db.get('SELECT name FROM panelfooter WHERE guild = ?', [guild.id], (err, row) => {
 			if (!err && row && row.name) return resolve(row.name);
 			if (config?.tfooter && config.tfooter.trim() !== '') return resolve(config.tfooter);
-			resolve(guild.client?.user?.username || guild.name);
+			// Aucun nom configure : pas de footer du tout. C'est l'etat par defaut,
+			// panel() ignore un footer vide.
+			resolve(null);
 		});
 	});
 }
@@ -65,6 +67,7 @@ export function clearFooterName(guild) {
 
 export async function footerText(guild, config, { updated = true } = {}) {
 	const name = await getFooterName(guild, config);
+	if (!name) return null;
 	if (!updated) return name;
 	return `${name} · MAJ <t:${Math.floor(Date.now() / 1000)}:R>`;
 }
