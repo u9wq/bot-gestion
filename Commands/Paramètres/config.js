@@ -1,4 +1,4 @@
-import { sauvegarder } from '#core/config.js';
+import { sauvegarder, DEFAUTS } from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
 import { panel, notice, send, footerText } from '#core/ui.js';
 
@@ -24,6 +24,9 @@ const SETTINGS = {
 	banniere: { key: 'ticketBanner', label: 'Bannière du panneau ticket', type: 'url', section: 'tickets' },
 	ticketouvert: { key: 'ticketOuvertTexte', label: "Message affiché à l'ouverture d'un ticket", section: 'tickets' },
 	ticketfermer: { key: 'ticketBoutonFermer', label: 'Libellé du bouton de fermeture', section: 'tickets' },
+	ticketmenu: { key: 'ticketMenuPlaceholder', label: 'Invite du menu des catégories', section: 'tickets' },
+	ticketsousmenu: { key: 'ticketSousMenuPlaceholder', label: 'Invite du menu des sous-catégories', section: 'tickets' },
+	ticketsoustexte: { key: 'ticketSousMenuTexte', label: 'Texte affiché au-dessus des sous-catégories', section: 'tickets' },
 
 	// Captcha
 	ctitre: { key: 'ctitre', label: 'Titre du captcha', section: 'captcha' },
@@ -37,13 +40,16 @@ const SETTINGS = {
 	confesstitre: { key: 'confessTitre', label: 'Titre du panneau confessions', section: 'panneaux' },
 	confesstexte: { key: 'confessDescription', label: 'Texte du panneau confessions', section: 'panneaux' },
 	confessbouton: { key: 'confessBouton', label: 'Libellé du bouton confession', section: 'panneaux' },
+	confesscarte: { key: 'confessCarteTitre', label: 'Titre des confessions publiées', section: 'panneaux' },
 	suggesttitre: { key: 'suggestTitre', label: 'Titre du panneau suggestions', section: 'panneaux' },
 	suggesttexte: { key: 'suggestDescription', label: 'Texte du panneau suggestions', section: 'panneaux' },
 	suggestbouton: { key: 'suggestBouton', label: 'Libellé du bouton suggestion', section: 'panneaux' },
+	suggestcarte: { key: 'suggestCarteTitre', label: 'Titre des suggestions publiées', section: 'panneaux' },
 
 	// Avis
 	vouchtitre: { key: 'vouchTitre', label: 'Mot employé pour un avis', section: 'avis' },
 	vouchbanniere: { key: 'vouchBanner', label: 'Bannière des avis', type: 'url', section: 'avis' },
+	vouchdelai: { key: 'vouchDelai', label: 'Heures entre deux avis (0 = aucun délai)', type: 'int', section: 'avis' },
 
 	// Sanctions
 	mpsanction: { key: 'dmOnSanction', label: 'Prévenir le membre sanctionné en MP', type: 'bool', section: 'sanctions' }
@@ -67,6 +73,7 @@ const MAX_APERCU = 45;
 
 function display(value, setting, tronquer = false) {
 	if (setting?.type === 'bool') return value ? '`activé`' : '`désactivé`';
+	if (setting?.type === 'int') return Number(value) === 0 ? '`aucun`' : `\`${Number(value) || 0}\``;
 	if (value === undefined || value === null || String(value).trim() === '') return '_vide_';
 
 	let texte = String(value);
@@ -156,6 +163,30 @@ export const command = {
 
 			return send(message.channel, notice(
 				`**${name}** est maintenant ${display(config[setting.key], setting)}`,
+				config.color
+			));
+		}
+
+		if (setting.type === 'int') {
+			// `reset` sur un nombre revient au defaut du produit : le vider
+			// laisserait une chaine vide dans un calcul de duree.
+			const nombre = value === '' ? DEFAUTS[setting.key] : Number(value);
+
+			if (!Number.isInteger(nombre) || nombre < 0) {
+				return send(message.channel, notice(`**${name}** attend un nombre entier positif, ou \`0\`.`, config.color));
+			}
+
+			config[setting.key] = nombre;
+
+			try {
+				await sauvegarder();
+			} catch (err) {
+				console.error('Erreur lors de la sauvegarde de la configuration :', err);
+				return send(message.channel, notice('Une erreur est survenue lors de la sauvegarde.', config.color));
+			}
+
+			return send(message.channel, notice(
+				`**${name}** vaut maintenant ${display(nombre, setting)}`,
 				config.color
 			));
 		}

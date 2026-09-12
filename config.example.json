@@ -24,7 +24,7 @@
 
 	"ctitre": "Vérification",
 	"cdescription": "Clique sur le bouton pour accéder au serveur.",
-	"ccolor": "#ED4245",
+	"ccolor": "",
 	"cimage": "",
 	"cemoji": "",
 	"captchaBouton": "Se vérifier",
@@ -38,5 +38,15 @@
 	"suggestBouton": "Faire une suggestion",
 	"ticketOuvertTexte": "Expliquez votre problème, un membre du staff va vous répondre.",
 	"ticketBoutonFermer": "Fermer le ticket",
-	"vouchTitre": "Avis"
+	"vouchTitre": "Avis",
+
+	"confessCarteTitre": "Confession",
+	"suggestCarteTitre": "Suggestion",
+
+	"ticketMenuPlaceholder": "Sélectionne une catégorie",
+	"ticketSousMenuPlaceholder": "Sélectionne une sous-catégorie",
+	"ticketSousMenuTexte": "Sélectionnez une sous-catégorie pour votre ticket.",
+
+	"_vouchDelai": "Heures entre deux avis d'un même membre. 0 désactive le délai.",
+	"vouchDelai": 12
 }

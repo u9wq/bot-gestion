@@ -213,7 +213,7 @@ export default {
 				db.run('INSERT INTO confesslogs (guildId, userId, message) VALUES (?, ?, ?)', [interaction.guild.id, interaction.user.id, confession]);
 
 				await send(confessChannel, panel({
-					title: `Confession #${confessionNumber}`,
+					title: `${config.confessCarteTitre || 'Confession'} #${confessionNumber}`,
 					body: confession,
 					accent: accentFor(config, 'confess'),
 					footer: await footerText(interaction.guild, config, { updated: false })
@@ -302,7 +302,7 @@ export default {
 				}
 
 				const sentMsg = await send(suggestChannel, panel({
-					title: 'Suggestion',
+					title: config.suggestCarteTitre || 'Suggestion',
 					body: `De <@${interaction.user.id}>
 ${suggestion}`,
 					accent: accentFor(config, 'suggest'),
@@ -368,12 +368,12 @@ ${suggestion}`,
 					if (subRows && subRows.length > 0) {
 						const subMenu = new Discord.StringSelectMenuBuilder()
 							.setCustomId(`ticket_sub_select_${opt.id}`)
-							.setPlaceholder('Sélectionne une sous-catégorie')
+							.setPlaceholder(config.ticketSousMenuPlaceholder || 'Sélectionne une sous-catégorie')
 							.addOptions(subRows.map(sub => ({ label: sub.label, value: String(sub.id) })));
 
 						return reply(interaction, panel({
 							title: opt.label,
-							body: 'Sélectionnez une sous-catégorie pour votre ticket.',
+							body: config.ticketSousMenuTexte || 'Sélectionnez une sous-catégorie pour votre ticket.',
 							accent: accentFor(config, 'ticket'),
 							components: [subMenu]
 						}), { ephemeral: true });

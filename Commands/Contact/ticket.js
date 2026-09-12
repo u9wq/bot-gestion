@@ -32,7 +32,7 @@ export const command = {
 
 			const ticketMenu = new StringSelectMenuBuilder()
 				.setCustomId('ticket_select')
-				.setPlaceholder('Sélectionne une catégorie')
+				.setPlaceholder(config.ticketMenuPlaceholder || 'Sélectionne une catégorie')
 				.addOptions(
 					rows.map(opt => ({
 						label: opt.label,

@@ -31,6 +31,7 @@ const dbcreate = () => {
 			`CREATE TABLE IF NOT EXISTS paypallinks (userId TEXT PRIMARY KEY, paypal TEXT)`,
 			`CREATE TABLE IF NOT EXISTS owner (id TEXT PRIMARY KEY)`,
 			`CREATE TABLE IF NOT EXISTS suggestcooldown (userId TEXT, guildId TEXT, lastSuggest TEXT, PRIMARY KEY (userId, guildId))`,
+			`CREATE TABLE IF NOT EXISTS vouchcooldown (userId TEXT, guildId TEXT, lastVouch TEXT, PRIMARY KEY (userId, guildId))`,
 			`CREATE TABLE IF NOT EXISTS blacklist (id TEXT PRIMARY KEY)`,
 			`CREATE TABLE IF NOT EXISTS ghostping (guild TEXT PRIMARY KEY, channels TEXT)`,
 			`CREATE TABLE IF NOT EXISTS soutien (guild TEXT PRIMARY KEY, id TEXT, texte TEXT)`,

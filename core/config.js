@@ -64,9 +64,24 @@ export const DEFAUTS = {
 	ticketBoutonFermer: 'Fermer le ticket',
 	captchaBouton: 'Se vérifier',
 	vouchTitre: 'Avis',
+
+	// Titres des cartes publiees, distincts des titres de panneau : le panneau
+	// s'appelle « Confessions » au pluriel, la carte « Confession #12 ».
+	confessCarteTitre: 'Confession',
+	suggestCarteTitre: 'Suggestion',
+
+	// Menus de selection des tickets.
+	ticketMenuPlaceholder: 'Sélectionne une catégorie',
+	ticketSousMenuPlaceholder: 'Sélectionne une sous-catégorie',
+	ticketSousMenuTexte: 'Sélectionnez une sous-catégorie pour votre ticket.',
+
+	// Delai minimal entre deux avis d'un meme membre, en heures. 0 desactive.
+	vouchDelai: 12,
 	ctitre: 'Vérification',
 	cdescription: 'Clique sur le bouton pour accéder au serveur.',
-	ccolor: '#ED4245',
+	// Vide = suit `color`, comme ticketColor et les autres. Une valeur concrete
+	// ici figerait le captcha et le rendrait insensible a +setcolor.
+	ccolor: '',
 	cimage: '',
 	cemoji: '',
 
