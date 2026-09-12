@@ -1,5 +1,6 @@
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'avatar',
@@ -11,7 +12,7 @@ export const command = {
 
 
 		if (args.length === 0) {
-			return
+			return send(message.channel, notice('Usage : `' + config.prefix + 'avatar <url>`', config.color));
 		}
 
 		const avatarURL = args[0];

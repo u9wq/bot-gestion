@@ -1,6 +1,7 @@
 import db from '#core/db.js';
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 function parseTime(str) {
 	const match = /^(\d+)(s|m|h|d)$/i.exec(str);
@@ -38,7 +39,7 @@ export const command = {
 						console.error(err);
 						return
 					}
-					message.reply("L'antispam a bien été désactivé.");
+					send(message.channel, notice("L'antispam a bien été désactivé.", config.color));
 				}
 			);
 			return;
@@ -49,7 +50,7 @@ export const command = {
 		let toparse = parseTime(args[3] || '1m');
 
 		if (!sousparse || !toparse) {
-			return
+			return send(message.channel, notice('Durée invalide. Exemple : `5s`, `10m`.', config.color));
 		}
 
 		let sous = sousparse.ms;
@@ -65,7 +66,7 @@ export const command = {
 					console.error(err);
 					return
 				}
-				message.reply(`L'antispam a bien été activé`);
+				send(message.channel, notice(`L'antispam a bien été activé`, config.color));
 			}
 		);
 

@@ -4,6 +4,7 @@ import { EmbedBuilder } from "discord.js";
 import config from '#core/config.js';
 import sendLog from "../../Events/sendlog.js";
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'delsanction',
@@ -19,7 +20,7 @@ export const command = {
 
 		const sanctionNumber = parseInt(args[1], 10);
 		if (isNaN(sanctionNumber)) {
-			return message.reply("Le numéro de sanction est invalide.");
+			return send(message.channel, notice("Le numéro de sanction est invalide.", config.color));
 		}
 
 		db.all('SELECT id FROM sanctions WHERE userId = ? AND guild = ? ORDER BY date DESC', [user.id, message.guild.id], (err, rows) => {
@@ -29,7 +30,7 @@ export const command = {
 			}
 
 			if (sanctionNumber < 1 || sanctionNumber > rows.length) {
-				return message.reply("Le numéro de sanction est invalide.");
+				return send(message.channel, notice("Le numéro de sanction est invalide.", config.color));
 			}
 
 			const sanctionToRemove = rows[sanctionNumber - 1].id;
@@ -52,7 +53,7 @@ export const command = {
 						});
 					});
 
-					message.reply(`La sanction #${sanctionNumber} de <@${user.tag}> a été supprimée.`);
+					send(message.channel, notice(`La sanction #${sanctionNumber} de <@${user.tag}> a été supprimée.`, config.color));
 					const embed = new Discord.EmbedBuilder()
 						.setColor(config.color)
 						.setDescription(`<@${message.author.id}> a supprimé la sanction #${sanctionNumber} de <@${user.tag}> (${user.id})`)

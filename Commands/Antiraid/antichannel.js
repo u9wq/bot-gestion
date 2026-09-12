@@ -1,6 +1,7 @@
 import db from '#core/db.js';
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'antichannel',
@@ -24,7 +25,7 @@ export const command = {
           VALUES (?, ?)
           ON CONFLICT(guild) DO UPDATE SET antichannel = ?`,
 			[guildId, status, status], (err) => {
-				if (err) return message.reply('Erreur lors de la mise à jour des paramètres.');
+				if (err) return send(message.channel, notice('Erreur lors de la mise à jour des paramètres.', config.color));
 				const response = status ?
 					"L'antichannel a bien été activé." :
 					"L'antichannel a bien été désactivé.";

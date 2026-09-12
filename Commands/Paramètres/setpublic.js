@@ -1,5 +1,6 @@
 import db from "#core/db.js";
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'setpublic',
@@ -19,7 +20,7 @@ export const command = {
 						else resolve();
 					});
 				});
-				return message.reply("Le mode public est activé.");
+				return send(message.channel, notice("Le mode public est activé.", config.color));
 			} else {
 				await new Promise((resolve, reject) => {
 					db.run('DELETE FROM public WHERE guild = ?', [message.guild.id], (err) => {
@@ -27,11 +28,11 @@ export const command = {
 						else resolve();
 					});
 				});
-				return message.reply("Le mode public est désactivé.");
+				return send(message.channel, notice("Le mode public est désactivé.", config.color));
 			}
 		} catch (error) {
 			console.error('Erreur lors du changement du mode public :', error);
-			return message.reply("Une erreur est survenue.");
+			return send(message.channel, notice("Une erreur est survenue.", config.color));
 		}
 	},
 }

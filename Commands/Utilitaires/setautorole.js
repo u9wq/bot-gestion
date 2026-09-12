@@ -1,5 +1,6 @@
 import db from '#core/db.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
     name: 'setautorole',
@@ -13,11 +14,11 @@ export const command = {
 
         if (arg[1]?.toLowerCase() === 'off') {
             db.run('DELETE FROM autorole WHERE guildId = ?', [message.guild.id]);
-            return message.reply('✅ Auto-role désactivé.');
+            return send(message.channel, notice('Rôle automatique désactivé.', config.color));
         }
 
         const role = message.mentions.roles.first() || message.guild.roles.cache.get(arg[1]);
-        if (!role) return message.reply('❌ Usage: `+setautorole @role` ou `+setautorole off`');
+        if (!role) return send(message.channel, notice(`Usage : \`${config.prefix}setautorole <@role/off>\``, config.color));
 
         db.get('SELECT guildId FROM autorole WHERE guildId = ?', [message.guild.id], (err, row) => {
             if (!row) {
@@ -25,7 +26,7 @@ export const command = {
             } else {
                 db.run('UPDATE autorole SET roleId = ? WHERE guildId = ?', [role.id, message.guild.id]);
             }
-            message.reply(`✅ Auto-role configuré : **${role.name}**`);
+            send(message.channel, notice(`Rôle automatique configuré : **${role.name}**`, config.color));
         });
     }
 };

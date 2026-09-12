@@ -3,6 +3,7 @@ import { EmbedBuilder } from "discord.js";
 import config from '#core/config.js';
 import sendLog from "../../Events/sendlog.js";
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'unmute',
@@ -14,12 +15,12 @@ export const command = {
 
 		const member = message.mentions.members.first() || await message.guild.members.fetch(args[0]).catch(() => null);
 		if (!member) {
-			return message.reply("Utilisateur introuvable.");
+			return send(message.channel, notice("Utilisateur introuvable.", config.color));
 		}
 
 		try {
 			await member.timeout(null);
-			message.reply(`<@${member.id}> a été unmute.`);
+			send(message.channel, notice(`<@${member.id}> a été unmute.`, config.color));
 			const embed = new Discord.EmbedBuilder()
 				.setColor(config.color)
 				.setDescription(`<@${message.author.id}> a unmute <@${member.id}> (${member.id})`)
@@ -28,7 +29,7 @@ export const command = {
 			sendLog(message.guild, embed, 'modlog');
 		} catch (error) {
 			console.error('Erreur lors du unmute :', error);
-			return message.reply("Impossible de unmute.");
+			return send(message.channel, notice("Impossible de unmute.", config.color));
 		}
 	},
 }

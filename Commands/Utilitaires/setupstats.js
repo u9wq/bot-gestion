@@ -1,6 +1,7 @@
 import db from '#core/db.js';
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
     name: 'setupstats',
@@ -11,7 +12,7 @@ export const command = {
         if (await denyIfNoPerm(message, command.name, config)) return;
 
         const guild = message.guild;
-        const s = await message.reply('🔄 Création des salons stats...');
+        const s = await send(message.channel, notice('Création des salons de statistiques…', config.color));
 
         try {
             await guild.members.fetch().catch(() => {});
@@ -68,9 +69,9 @@ export const command = {
                 }
             });
 
-            s.edit(`✅ Salons stats créés !\n👥 ${memberCh}\n🌐 ${onlineCh}\n🔉 ${vocalCh}`);
+            s.edit(`Salons de statistiques créés.\nMembres : ${memberCh}\nConnectés : ${onlineCh}\nVocal : ${vocalCh}`);
         } catch (err) {
-            s.edit(`❌ Erreur : ${err.message}`);
+            s.edit(`Erreur : ${err.message}`);
         }
     }
 };

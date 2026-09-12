@@ -2,6 +2,7 @@ import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import db from '#core/db.js';
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'voicelog',
@@ -39,9 +40,9 @@ export const command = {
 					`INSERT OR REPLACE INTO logs (guild, channels) VALUES (?, ?)`,
 					[message.guild.id, JSON.stringify(channelsObj)]
 				);
-				return message.reply("Les logs voice sont désactivé.");
+				return send(message.channel, notice("Les logs voice sont désactivé.", config.color));
 			} else {
-				return message.reply("Pas de logs des voice configuré.");
+				return send(message.channel, notice("Pas de logs des voice configuré.", config.color));
 			}
 		}
 
@@ -71,13 +72,13 @@ export const command = {
 			message.channel;
 
 		if (!newChannel) {
-			return message.reply("Salon invalide");
+			return send(message.channel, notice("Salon invalide", config.color));
 		}
 
 		let finalChannel = newChannel;
 		if (newChannel.parentId !== logsCategory.id) {
 			finalChannel = await message.guild.channels.create({
-				name: "📁・role-logs",
+				name: "📁・voice-logs",
 				type: ChannelType.GuildText,
 				parent: logsCategory.id,
 				permissionOverwrites: [
@@ -115,6 +116,6 @@ export const command = {
 			[message.guild.id, JSON.stringify(channelsObj)]
 		);
 
-		await message.reply(`<#${finalChannel.id}>`);
+		await send(message.channel, notice(`<#${finalChannel.id}>`, config.color));
 	},
 }

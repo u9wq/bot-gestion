@@ -3,6 +3,7 @@ import db from '#core/db.js';
 import config from '#core/config.js';
 import Discord from 'discord.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'owner',
@@ -20,7 +21,7 @@ export const command = {
 				}
 
 				if (rows.length === 0) {
-					return message.reply("La liste des owners est vide.");
+					return send(message.channel, notice("La liste des owners est vide.", config.color));
 				}
 
 				const totalPages = Math.ceil(rows.length / 10);

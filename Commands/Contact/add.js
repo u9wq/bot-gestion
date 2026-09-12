@@ -3,6 +3,7 @@ import config from '#core/config.js';
 import sendLog from '../../Events/sendlog.js';
 import * as Discord from "discord.js";
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'add',
@@ -20,7 +21,7 @@ export const command = {
 		const channel = message.channel;
 		await channel.permissionOverwrites.edit(user.id, { ViewChannel: true });
 
-		message.reply(`${user} a été ajouté au ticket`);
+		send(message.channel, notice(`${user} a été ajouté au ticket`, config.color));
 
 		const embed = new Discord.EmbedBuilder()
 			.setColor(config.color)

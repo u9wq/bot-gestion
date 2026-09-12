@@ -5,6 +5,7 @@ import config from '#core/config.js';
 import sendLog from "../../Events/sendlog.js";
 import { denyIfNoPerm } from '#core/perms.js';
 import { prevenirMembre } from '../../Utils/sanction.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'warn',
@@ -17,17 +18,17 @@ export const command = {
 
 		const user = message.mentions.users.first() || await bot.users.fetch(args[0]).catch(() => null);
 		if (!user) {
-			return message.reply("L'utilisateur n'existe pas.");
+			return send(message.channel, notice("L'utilisateur n'existe pas.", config.color));
 		}
 
 		const member = message.guild.members.cache.get(user.id);
 		if (member && message.member.roles.highest.position <= member.roles.highest.position) {
-			return message.reply("Vous ne pouvez pas warn un membre supérieur à vous.");
+			return send(message.channel, notice("Vous ne pouvez pas warn un membre supérieur à vous.", config.color));
 		}
 
 		const reason = args.slice(1).join(' ');
 		if (!reason) {
-			return message.reply("Veuillez fournir une raison.");
+			return send(message.channel, notice("Veuillez fournir une raison.", config.color));
 		}
 
 		await prevenirMembre(user, message.guild, 'warn', reason, config);
@@ -38,7 +39,7 @@ export const command = {
 				return
 			}
 
-			message.reply(`<@${user.id}> a été warn pour: ${reason}`);
+			send(message.channel, notice(`<@${user.id}> a été warn pour: ${reason}`, config.color));
 			const embed = new Discord.EmbedBuilder()
 				.setColor(config.color)
 				.setDescription(`<@${message.author.id}> a warn <@${user.id}> (${user.id}) pour ${reason}`)

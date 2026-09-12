@@ -1,4 +1,5 @@
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'emoji',
@@ -15,7 +16,7 @@ export const command = {
 			const id = emj[3];
 			const url = `https://cdn.discordapp.com/emojis/${id}.${animated ? 'gif' : 'png'}?v=1`;
 			const emoji = await message.guild.emojis.create({ name, attachment: url });
-			return message.reply(`<${animated ? 'a' : ''}:${name}:${emoji.id}> a été ajouté au serveur.`);
+			return send(message.channel, notice(`<${animated ? 'a' : ''}:${name}:${emoji.id}> a été ajouté au serveur.`, config.color));
 		}
 	},
 }

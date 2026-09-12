@@ -2,7 +2,7 @@
  * Test de fumée du chargement des commandes.
  *
  * Il vaut à lui seul plusieurs tests unitaires : il attrape toute régression
- * du loader, du filtre de modules, et tout import cassé dans les 109 fichiers
+ * du loader, du filtre de modules, et tout import cassé dans les 110 fichiers
  * de commandes — les trois choses qui rendent une instance client inutilisable.
  *
  * Chaque cas tourne dans un sous-processus : le registre de modules ESM est mis
@@ -40,7 +40,7 @@ function charger(modules) {
 
 test('sans MODULES, toutes les commandes sont chargées', () => {
 	const r = charger(undefined);
-	assert.equal(r.nbCommandes, 109, 'le catalogue complet doit rester à 109 commandes');
+	assert.equal(r.nbCommandes, 110, 'le catalogue complet doit rester à 110 commandes');
 	assert.equal(r.slash.length, 1);
 	assert.ok(r.modules.includes('core'));
 });

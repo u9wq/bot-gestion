@@ -1,5 +1,6 @@
 import db from '#core/db.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
     name: 'deletestats',
@@ -10,13 +11,13 @@ export const command = {
         if (await denyIfNoPerm(message, command.name, config)) return;
 
         db.get('SELECT * FROM stats WHERE guildId = ?', [message.guild.id], async (err, row) => {
-            if (!row) return message.reply('❌ Aucun salon stats configuré.');
+            if (!row) return send(message.channel, notice('Aucun salon stats configuré.', config.color));
             for (const id of [row.memberCh, row.onlineCh, row.vocalCh, row.categoryId]) {
                 const ch = message.guild.channels.cache.get(id);
                 if (ch) await ch.delete().catch(() => {});
             }
             db.run('DELETE FROM stats WHERE guildId = ?', [message.guild.id]);
-            message.reply('✅ Salons stats supprimés !');
+            send(message.channel, notice('Salons stats supprimés.', config.color));
         });
     }
 };

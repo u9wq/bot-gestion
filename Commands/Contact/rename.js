@@ -4,6 +4,7 @@ import config from '#core/config.js';
 import sendLog from '../../Events/sendlog.js';
 import * as Discord from "discord.js";
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'rename',
@@ -24,7 +25,7 @@ export const command = {
 				return;
 			}
 			if (!row) {
-				return message.reply("Ce salon n’est pas un ticket.");
+				return send(message.channel, notice("Ce salon n’est pas un ticket.", config.color));
 			}
 
 			const anc = message.channel.name;

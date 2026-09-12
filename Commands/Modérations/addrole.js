@@ -3,6 +3,7 @@ import { EmbedBuilder } from "discord.js";
 import config from '#core/config.js';
 import sendLog from "../../Events/sendlog.js";
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'addrole',
@@ -17,16 +18,16 @@ export const command = {
 
 		const role = message.mentions.roles.first() || message.guild.roles.cache.get(args[1]);
 		if (!role) {
-			return
+			return send(message.channel, notice('Rôle invalide ou introuvable.', config.color));
 		}
 
 		if (message.member.roles.highest.position <= role.position) {
-			return message.reply("Vous ne pouvez pas ajouter un rôle supérieur au votre.");
+			return send(message.channel, notice("Vous ne pouvez pas ajouter un rôle supérieur au votre.", config.color));
 		}
 
 		try {
 			await member.roles.add(role);
-			message.reply(`Le rôle a été ajouté à <@${member.id}>.`);
+			send(message.channel, notice(`Le rôle a été ajouté à <@${member.id}>.`, config.color));
 
 			const embed = new Discord.EmbedBuilder()
 				.setColor(config.color)

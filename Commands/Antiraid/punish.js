@@ -2,6 +2,7 @@ import { EmbedBuilder } from 'discord.js';
 import db from '#core/db.js';
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'punish',
@@ -23,7 +24,7 @@ export const command = {
 			db.all('SELECT module, punition FROM punish WHERE guild = ?', [message.guild.id], (err2, rows) => {
 				if (err2) {
 					console.error('Erreur lors de la récupération des sanctions:', err2);
-					return message.reply('Erreur lors de la récupération des sanctions.');
+					return send(message.channel, notice('Erreur lors de la récupération des sanctions.', config.color));
 				}
 
 				let description = '';
@@ -58,12 +59,12 @@ export const command = {
      ON CONFLICT(guild, module) DO UPDATE SET punition = ?`,
 			[message.guild.id, module.toLowerCase(), sanction.toLowerCase(), sanction.toLowerCase()],
 			(err) => {
-				if (err) return message.reply('Erreur lors de la mise à jour de la sanction.');
+				if (err) return send(message.channel, notice('Erreur lors de la mise à jour de la sanction.', config.color));
 
 				db.all('SELECT module, punition FROM punish WHERE guild = ?', [message.guild.id], (err2, rows) => {
 					if (err2) {
 						console.error('Erreur lors de la récupération des sanctions:', err2);
-						return message.reply('Erreur lors de la récupération des sanctions.');
+						return send(message.channel, notice('Erreur lors de la récupération des sanctions.', config.color));
 					}
 
 					let description = '';

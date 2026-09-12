@@ -1,4 +1,5 @@
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'voicemove',
@@ -9,15 +10,15 @@ export const command = {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
 		const member = message.mentions.members.first() || await message.guild.members.fetch(args[0]).catch(() => null);
-		if (!member) return message.reply("Utilisateur introuvable.");
-		if (!member.voice.channel) return message.reply("Ce membre n'est pas en vocal.");
-		if (!message.member.voice.channel) return message.reply("Vous devez être en vocal pour utiliser cette commande.");
+		if (!member) return send(message.channel, notice("Utilisateur introuvable.", config.color));
+		if (!member.voice.channel) return send(message.channel, notice("Ce membre n'est pas en vocal.", config.color));
+		if (!message.member.voice.channel) return send(message.channel, notice("Vous devez être en vocal pour utiliser cette commande.", config.color));
 
 		try {
 			await member.voice.setChannel(message.member.voice.channel);
-			message.reply(`<@${member.id}> a été move.`);
+			send(message.channel, notice(`<@${member.id}> a été move.`, config.color));
 		} catch (e) {
-			message.reply("Je n'ai pas la permission de le move.");
+			send(message.channel, notice("Je n'ai pas la permission de le move.", config.color));
 		}
 	},
 }

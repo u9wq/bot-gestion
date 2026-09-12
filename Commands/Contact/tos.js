@@ -2,6 +2,7 @@ import { EmbedBuilder } from 'discord.js';
 import db from '#core/db.js';
 import { denyIfNoPerm } from '#core/perms.js';
 import { lireTos } from '#core/tos.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'tos',
@@ -17,7 +18,7 @@ export const command = {
 		});
 
 		if (!isTicket) {
-			return message.reply('Cette commande ne peut être utilisée que dans un ticket.')
+			return send(message.channel, notice('Cette commande ne peut être utilisée que dans un ticket.', config.color))
 				.then(m => setTimeout(() => m.delete().catch(() => { }), 3000));
 		}
 

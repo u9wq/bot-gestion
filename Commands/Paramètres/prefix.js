@@ -1,5 +1,6 @@
 import config, { sauvegarder } from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'prefix',
@@ -11,7 +12,7 @@ export const command = {
 
 		const prefix = args[0];
 		if (!prefix) {
-			return message.reply(`Le préfixe est ${config.prefix}.`);
+			return send(message.channel, notice(`Le préfixe est ${config.prefix}.`, config.color));
 		}
 
 		config.prefix = prefix;
@@ -20,9 +21,9 @@ export const command = {
 			await sauvegarder();
 		} catch (error) {
 			console.error('Erreur lors de la mise à jour du préfixe :', error);
-			return message.reply("Une erreur est survenue.");
+			return send(message.channel, notice("Une erreur est survenue.", config.color));
 		}
 
-		return message.reply(`Le préfixe est maintenant: ${prefix}`);
+		return send(message.channel, notice(`Le préfixe est maintenant: ${prefix}`, config.color));
 	},
 }

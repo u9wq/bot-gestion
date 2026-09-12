@@ -1,5 +1,6 @@
 import db from "#core/db.js";
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'delcommand',
@@ -12,7 +13,7 @@ export const command = {
 
 
 		if (!args[0] || args.length < 2) {
-			return
+			return send(message.channel, notice('Usage : `' + config.prefix + 'delcommand [perms] [commande]`', config.color));
 		}
 
 
@@ -51,6 +52,6 @@ export const command = {
 			}
 		}
 
-		message.reply(`La commande \`${commands.join(', ')}\` a été retirée de la permission \`${permLevels.join(', ')}\`.`);
+		send(message.channel, notice(`La commande \`${commands.join(', ')}\` a été retirée de la permission \`${permLevels.join(', ')}\`.`, config.color));
 	},
 }

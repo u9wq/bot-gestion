@@ -2,6 +2,7 @@ import { EmbedBuilder } from 'discord.js';
 import db from '#core/db.js';
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'protect',
@@ -17,7 +18,7 @@ export const command = {
 		db.get('SELECT * FROM antiraid WHERE guild = ?', [message.guild.id], (err, row) => {
 			if (err) {
 				console.error('Erreur lors de la récupération des protections:', err);
-				return message.reply('Erreur lors de la récupération des paramètres de protection.');
+				return send(message.channel, notice('Erreur lors de la récupération des paramètres de protection.', config.color));
 			}
 
 			const protections = {

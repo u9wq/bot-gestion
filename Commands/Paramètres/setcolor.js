@@ -1,5 +1,6 @@
 import config, { sauvegarder } from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'setcolor',
@@ -12,7 +13,7 @@ export const command = {
 
 		const color = args[0];
 		if (!color || !/^#([0-9a-fA-F]{6})$/i.test(color)) {
-			return message.reply(`La couleur est ${config.color}.`);
+			return send(message.channel, notice(`La couleur est ${config.color}.`, config.color));
 		}
 
 		config.color = color;
@@ -21,9 +22,9 @@ export const command = {
 			await sauvegarder();
 		} catch (error) {
 			console.error('Erreur lors de la mise à jour de la couleur :', error);
-			return message.reply("Une erreur est survenue.");
+			return send(message.channel, notice("Une erreur est survenue.", config.color));
 		}
 
-		return message.reply(`La couleur est maintenant: ${color}`);
+		return send(message.channel, notice(`La couleur est maintenant: ${color}`, config.color));
 	},
 }

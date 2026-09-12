@@ -3,6 +3,7 @@ import { EmbedBuilder } from "discord.js";
 import config from '#core/config.js';
 import sendLog from "../../Events/sendlog.js";
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'unban',
@@ -14,12 +15,12 @@ export const command = {
 
 		const userId = args[0];
 		if (!userId) {
-			return message.reply("Veuillez fournir l'ID de l'utilisateurs.");
+			return send(message.channel, notice("Veuillez fournir l'ID de l'utilisateurs.", config.color));
 		}
 
 		try {
 			await message.guild.members.unban(userId);
-			message.reply(`<@${userId}> a été unban.`);
+			send(message.channel, notice(`<@${userId}> a été unban.`, config.color));
 			const embed = new Discord.EmbedBuilder()
 				.setColor(config.color)
 				.setDescription(`<@${message.author.id}> a débanni <@${userId}> (${userId})`)
@@ -28,7 +29,7 @@ export const command = {
 			sendLog(message.guild, embed, 'modlog');
 		} catch (error) {
 			console.error('Erreur lors du débannissement :', error);
-			return message.reply("L'utilisateur n'est pas banni.");
+			return send(message.channel, notice("L'utilisateur n'est pas banni.", config.color));
 		}
 	},
 }

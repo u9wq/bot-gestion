@@ -4,6 +4,7 @@ import { EmbedBuilder, ActionRowBuilder, ButtonBuilder } from "discord.js";
 import { formatDistanceToNow, parseISO, isToday, isYesterday } from 'date-fns'
 import { fr } from "date-fns/locale";
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 const sancparpage = 5;
 
@@ -29,7 +30,7 @@ export const command = {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
 		const user = message.mentions.users.first() || await bot.users.fetch(args[0]).catch(() => null);
-		if (!user) return message.reply("L'utilisateur n'existe pas");
+		if (!user) return send(message.channel, notice("L'utilisateur n'existe pas", config.color));
 
 		db.all('SELECT id, reason, date FROM sanctions WHERE userId = ? AND guild = ? ORDER BY date DESC', [user.id, message.guild.id], async (err, rows) => {
 			if (err) {
@@ -37,7 +38,7 @@ export const command = {
 				return;
 			}
 
-			if (rows.length === 0) return message.reply(`${user.tag} n'a aucune sanction.`);
+			if (rows.length === 0) return send(message.channel, notice(`${user.tag} n'a aucune sanction.`, config.color));
 
 			const totalPages = Math.ceil(rows.length / sancparpage);
 			let currentPage = 1;

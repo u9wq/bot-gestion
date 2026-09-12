@@ -1,4 +1,5 @@
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'say',
@@ -10,7 +11,7 @@ export const command = {
 
 		const text = args.join(' ');
 		if (!text) {
-			return
+			return send(message.channel, notice('Usage : `' + config.prefix + 'say <message>`', config.color));
 		}
 		await message.delete();
 		await message.channel.send(text);

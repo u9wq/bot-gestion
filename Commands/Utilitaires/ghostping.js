@@ -1,5 +1,6 @@
 import db from "#core/db.js";
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'ghostping',
@@ -23,7 +24,7 @@ export const command = {
 					[message.guild.id, channelId.join(',')],
 					(err) => {
 						if (err) return
-						message.reply("Les salons pour le Ghostping: " + channelId.map(id => `<#${id}>`).join(', '));
+						send(message.channel, notice("Les salons pour le Ghostping: " + channelId.map(id => `<#${id}>`).join(', '), config.color));
 					}
 				);
 			}

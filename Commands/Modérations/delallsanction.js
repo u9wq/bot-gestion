@@ -4,6 +4,7 @@ import { EmbedBuilder } from "discord.js";
 import config from '#core/config.js';
 import sendLog from "../../Events/sendlog.js";
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'delallsanction',
@@ -15,14 +16,14 @@ export const command = {
 
 
 		const user = message.mentions.users.first() || await bot.users.fetch(args[0]).catch(() => null);
-		if (!user) return message.reply("L'utilisateur n'existe pas.");
+		if (!user) return send(message.channel, notice("L'utilisateur n'existe pas.", config.color));
 
 		db.run(`DELETE FROM sanctions WHERE userId = ? AND guild = ?`, [user.id, message.guild.id], function (err) {
 			if (err) {
 				console.error('Erreur lors de la suppression des sanctions:', err);
 				return
 			}
-			message.reply(`Toutes les sanctions de <${user.tag}> ont été supprimées.`);
+			send(message.channel, notice(`Toutes les sanctions de <${user.tag}> ont été supprimées.`, config.color));
 			const embed = new Discord.EmbedBuilder()
 				.setColor(config.color)
 				.setDescription(`<@${message.author.id}> a supprimé toutes les sanctions de <@${user.id}> (${user.id})`)

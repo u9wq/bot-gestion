@@ -2,6 +2,7 @@ import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import db from '#core/db.js';
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 const logChannels = [
 	"📁・boost-logs",
@@ -40,7 +41,7 @@ export const command = {
 			}
 
 			db.run('DELETE FROM logs WHERE guild = ?', [message.guild.id]);
-			return message.reply("Tous les salons de logs ont été supprimés");
+			return send(message.channel, notice("Tous les salons de logs ont été supprimés", config.color));
 		}
 
 		let logsCategory = message.guild.channels.cache.find(
@@ -102,6 +103,6 @@ export const command = {
 			[message.guild.id, JSON.stringify(channelsObj)]
 		);
 
-		return message.reply("Les salons de logs ont été créés.");
+		return send(message.channel, notice("Les salons de logs ont été créés.", config.color));
 	},
 }

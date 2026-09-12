@@ -1,5 +1,6 @@
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'name',
@@ -10,7 +11,7 @@ export const command = {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
 		if (args.length === 0) {
-			return
+			return send(message.channel, notice('Usage : `' + config.prefix + 'name <texte>`', config.color));
 		}
 
 		const newName = args.join(' ');

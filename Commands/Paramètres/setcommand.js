@@ -1,6 +1,7 @@
 import db from "#core/db.js";
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'setcommand',
@@ -26,11 +27,11 @@ export const command = {
 		const commands = args.slice(1).join(' ').split(',').map(cmd => cmd.trim().toLowerCase());
 
 		if (permLevels.length === 0) {
-			return
+			return send(message.channel, notice('Aucun niveau valide indiqué.', config.color));
 		}
 
 		if (commands.length === 0) {
-			return
+			return send(message.channel, notice('Aucune commande valide indiquée.', config.color));
 		}
 
 		// La validation lit bot.commands plutôt que le disque. L'ancienne version
@@ -42,9 +43,9 @@ export const command = {
 		const inconnues = commands.filter((nom) => !bot.commands.has(nom));
 
 		if (inconnues.length) {
-			return message.reply(
-				`La/Les commande(s) \`${inconnues.join(', ')}\` n'existe(nt) pas.`
-			).then((m) => setTimeout(() => m.delete().catch(() => { }), 5000));
+			return send(message.channel, notice(
+				`La/Les commande(s) \`${inconnues.join(', ')}\` n'existe(nt) pas.`, config.color
+			)).then((m) => setTimeout(() => m.delete().catch(() => { }), 5000));
 		}
 
 		// On enregistre le nom canonique : sinon un alias et son nom créeraient
@@ -79,6 +80,6 @@ export const command = {
 				);
 			}
 		}
-		message.reply(`La/Les commande \`${canoniques.join(', ')}\` a/ont été ajouté à/aux permission \`${permLevels.join(', ')}\`.`);
+		send(message.channel, notice(`La/Les commande \`${canoniques.join(', ')}\` a/ont été ajouté à/aux permission \`${permLevels.join(', ')}\`.`, config.color));
 	},
 }

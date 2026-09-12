@@ -3,6 +3,7 @@ import config from '#core/config.js';
 import sendLog from '../../Events/sendlog.js';
 import * as Discord from "discord.js";
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'remove',
@@ -19,7 +20,7 @@ export const command = {
 		const channel = message.channel;
 		channel.permissionOverwrites.edit(user.id, { ViewChannel: false })
 			.then(() => {
-				message.reply(`${user} a été enlevé du ticket`);
+				send(message.channel, notice(`${user} a été enlevé du ticket`, config.color));
 
 				const embed = new Discord.EmbedBuilder()
 					.setColor(config.color)

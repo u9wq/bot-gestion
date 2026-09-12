@@ -10,7 +10,7 @@ export const command = {
 
 		bot.giveawaysManager.end(args[0], null, {
 			messages: {
-				congrat: `🎉 Félicitations, {winners} a gagné {prize}`,
+				congrat: `Félicitations, {winners} a gagné {prize}`,
 				error: 'Il n\'y a pas assez de participants'
 			}
 		})

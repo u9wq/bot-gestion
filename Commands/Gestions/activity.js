@@ -31,6 +31,18 @@ export const command = {
 
 		if (type === 'stream' && rest[0] && /^https?:\/\//i.test(rest[0])) {
 			url = rest.shift();
+
+			// Discord n'affiche la pastille violette que pour un domaine qu'il
+			// reconnait. Avec un autre, l'activite s'affiche mais le statut reste
+			// vert : un demi-echec silencieux qu'il vaut mieux refuser tout de suite.
+			if (!/^https?:\/\/(www\.)?(twitch\.tv|youtube\.com|youtu\.be)\//i.test(url)) {
+				return send(message.channel, notice(
+					`Discord n'accepte que Twitch et YouTube pour un stream.
+Exemple : \`${config.prefix}activity stream https://www.twitch.tv/tachaine Mon titre\`
+-# Reçu : \`${url}\` — attention, Twitch c'est **twitch.tv**, pas twitch.com.`,
+					config.color
+				));
+			}
 		}
 
 		const text = rest.join(' ') || 'Sans titre';

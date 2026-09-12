@@ -1,6 +1,7 @@
 import db from "#core/db.js";
 import { denyIfNoPerm } from '#core/perms.js';
 import { invaliderCacheSoutien } from '../../Events/presenceUpdate.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'soutien',
@@ -13,8 +14,8 @@ export const command = {
 		if (args[0] && args[0].toLowerCase() === 'clear') {
 			invaliderCacheSoutien(message.guild.id);
 			db.run('DELETE FROM soutien WHERE guild = ?', [message.guild.id], (err) => {
-				if (err) return message.reply("Une erreur est survenue lors du clear.");
-				return message.reply("Le soutien est désactivé.");
+				if (err) return send(message.channel, notice("Une erreur est survenue lors du clear.", config.color));
+				return send(message.channel, notice("Le soutien est désactivé.", config.color));
 			});
 			return;
 		}
@@ -32,14 +33,14 @@ export const command = {
 			`CREATE TABLE IF NOT EXISTS soutien (guild TEXT PRIMARY KEY, id TEXT, texte TEXT)`,
 			[],
 			(err) => {
-				if (err) return message.reply("Une erreur est survenue.");
+				if (err) return send(message.channel, notice("Une erreur est survenue.", config.color));
 				invaliderCacheSoutien(message.guild.id);
 				db.run(
 					`INSERT OR REPLACE INTO soutien (guild, id, texte) VALUES (?, ?, ?)`,
 					[message.guild.id, role.id, text],
 					(err) => {
-						if (err) return message.reply("Une erreur est survenue.");
-						message.reply(`Rôle soutien ${role} - Texte: ${text}`);
+						if (err) return send(message.channel, notice("Une erreur est survenue.", config.color));
+						send(message.channel, notice(`Rôle soutien ${role} - Texte: ${text}`, config.color));
 					}
 				);
 			}

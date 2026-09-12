@@ -3,6 +3,7 @@ import { EmbedBuilder } from "discord.js";
 import config from '#core/config.js';
 import sendLog from "../../Events/sendlog.js";
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'renew',
@@ -30,7 +31,7 @@ export const command = {
 		try {
 			await clone.setPosition(channel.position);
 		} catch (error) {
-			return
+			return send(message.channel, notice("Le salon n'a pas pu être recréé.", config.color));
 		}
 	},
 }

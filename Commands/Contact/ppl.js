@@ -1,6 +1,7 @@
 import { EmbedBuilder } from 'discord.js';
 import db from '#core/db.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'ppl',
@@ -13,13 +14,13 @@ export const command = {
 
 		const user = message.mentions.users.first();
 		if (!user) {
-			return message.reply(`Mentionne un utilisateur. Exemple : \`${config.prefix}ppl @user\``);
+			return send(message.channel, notice(`Mentionne un utilisateur. Exemple : \`${config.prefix}ppl @user\``, config.color));
 		}
 
 		db.get('SELECT paypal FROM paypallinks WHERE userId = ?', [user.id], (err, row) => {
-			if (err) return message.reply('Erreur SQL.');
+			if (err) return send(message.channel, notice('Erreur SQL.', config.color));
 			if (!row) {
-				return message.reply(`Aucun lien PayPal configuré pour **${user.tag}**.`);
+				return send(message.channel, notice(`Aucun lien PayPal configuré pour **${user.tag}**.`, config.color));
 			}
 
 			const embed = new EmbedBuilder()

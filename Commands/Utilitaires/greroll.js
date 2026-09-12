@@ -10,7 +10,7 @@ export const command = {
 
 		bot.giveawaysManager.reroll(args[0], {
 			messages: {
-				congrat: `🎉 Félicitations, {winners} est le nouveau gagnant`,
+				congrat: `Félicitations, {winners} est le nouveau gagnant`,
 				error: 'Il n\'y a pas assez de participants'
 			}
 		})

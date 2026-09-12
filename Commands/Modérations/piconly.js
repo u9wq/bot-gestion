@@ -1,6 +1,7 @@
 import db from "#core/db.js";
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'piconly',
@@ -12,16 +13,16 @@ export const command = {
 
 		const channel = message.mentions.channels.first();
 		if (!channel) {
-			return message.reply("Veuillez mentionner un salon valide.");
+			return send(message.channel, notice("Veuillez mentionner un salon valide.", config.color));
 		}
 
 		db.run(`INSERT OR REPLACE INTO piconly_channels (guild, channel_id) VALUES (?, ?)`, [message.guild.id, channel.id], (err) => {
 			if (err) {
 				console.error('Erreur lors de la sauvegarde du salon piconly :', err);
-				return message.reply("Une erreur est survenue");
+				return send(message.channel, notice("Une erreur est survenue", config.color));
 			}
 
-			message.reply(`Le salon <#${channel.id}> est configuré pour le piconly.`);
+			send(message.channel, notice(`Le salon <#${channel.id}> est configuré pour le piconly.`, config.color));
 		});
 	},
 }

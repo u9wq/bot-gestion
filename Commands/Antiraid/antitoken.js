@@ -1,6 +1,7 @@
 import db from '#core/db.js';
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 const JOURS_DEFAUT = 7;
 const JOURS_MIN = 1;
@@ -39,7 +40,7 @@ export const command = {
           VALUES (?, ?, ?)
           ON CONFLICT(guild) DO UPDATE SET antitoken = ?, antitokenjours = ?`,
 			[guildId, status, jours, status, jours], (err) => {
-				if (err) return message.reply('Erreur lors de la mise à jour des paramètres.');
+				if (err) return send(message.channel, notice('Erreur lors de la mise à jour des paramètres.', config.color));
 				const response = status ?
 					`L'antitoken a bien été activé : les comptes de moins de ${jours} jour${jours > 1 ? 's' : ''} seront expulsés.` :
 					"L'antitoken a bien été désactivé.";

@@ -1,5 +1,6 @@
 import db from "#core/db.js";
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'unwhitelist',
@@ -13,19 +14,19 @@ export const command = {
 
 		const user = message.mentions.users.first() || await bot.users.fetch(args[0]).catch(() => null);
 		if (!user) {
-			return
+			return send(message.channel, notice('Utilisateur introuvable.', config.color));
 		}
 
 		db.run(`DELETE FROM whitelist WHERE id = ?`, [user.id], function (err) {
 			if (err) {
-				return
+				return send(message.channel, notice("Erreur lors de l'accès à la base.", config.color));
 			}
 
 			if (this.changes === 0) {
-				return message.reply(`<@${user.id}> n'était pas dans la whitelist`);
+				return send(message.channel, notice(`<@${user.id}> n'était pas dans la whitelist`, config.color));
 			}
 
-			message.reply(`<@${user.id}> a été retiré de la whitelist`);
+			send(message.channel, notice(`<@${user.id}> a été retiré de la whitelist`, config.color));
 		});
 	},
 }

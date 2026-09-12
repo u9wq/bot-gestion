@@ -1,6 +1,7 @@
 import db from '#core/db.js';
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'antilink',
@@ -22,13 +23,13 @@ export const command = {
 		const type = args[1]?.toLowerCase() || 'all';
 
 		if (!['invite', 'all'].includes(type)) {
-			return
+			return send(message.channel, notice('Le type doit être `invite` ou `all`.', config.color));
 		}
 
 		db.run(`INSERT INTO antiraid (guild, antilink, type) VALUES (?, ?, ?)
           ON CONFLICT(guild) DO UPDATE SET antilink = ?, type = ?`,
 			[guildId, status, type, status, type], (err) => {
-				if (err) return message.reply('Erreur lors de la mise à jour des paramètres.');
+				if (err) return send(message.channel, notice('Erreur lors de la mise à jour des paramètres.', config.color));
 
 				const response = status ?
 					`L'antilink a bien été activée.` :

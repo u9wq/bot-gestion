@@ -2,6 +2,7 @@ import * as Discord from "discord.js";
 import db from "#core/db.js";
 import { EmbedBuilder } from "discord.js";
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -22,7 +23,7 @@ export const command = {
 				}
 
 				if (rows.length === 0) {
-					return message.reply("La whitelist est vide.");
+					return send(message.channel, notice("La whitelist est vide.", config.color));
 				}
 
 				const totalPages = Math.ceil(rows.length / ITEMS_PER_PAGE);
@@ -126,10 +127,10 @@ export const command = {
 				}
 
 				if (this.changes === 0) {
-					return message.reply(`<@${user.id}> est déjà dans la whitelist.`);
+					return send(message.channel, notice(`<@${user.id}> est déjà dans la whitelist.`, config.color));
 				}
 
-				message.reply(`<@${user.id}> a été ajouté à la whitelist.`);
+				send(message.channel, notice(`<@${user.id}> a été ajouté à la whitelist.`, config.color));
 			});
 		}
 	},
