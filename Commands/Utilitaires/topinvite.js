@@ -1,6 +1,7 @@
 import { EmbedBuilder } from 'discord.js';
 import db from '#core/db.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { footerEmbed } from '#core/ui.js';
 
 export const command = {
 	name: 'topinvite',
@@ -9,6 +10,8 @@ export const command = {
 	help: 'topinvite',
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
+
+		const piedDePage = await footerEmbed(message.guild, config);
 
 		const rows = await new Promise((resolve) => {
 			db.all(
@@ -31,8 +34,8 @@ export const command = {
 
 		const embed = new EmbedBuilder()
 			.setTitle('Classement des invitations')
-			.setDescription(lines.join('\n'))
-			.setFooter({ text: 'Ces invitations donnent des chances bonus lors des giveaways' })
+			.setDescription(`${lines.join('\n')}\n\n-# Ces invitations donnent des chances bonus lors des giveaways`)
+			.setFooter(piedDePage)
 			.setColor(config.color);
 
 		return message.reply({ embeds: [embed] });

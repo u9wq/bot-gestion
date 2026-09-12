@@ -1,6 +1,7 @@
 import { EmbedBuilder, PermissionsBitField } from 'discord.js';
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { footerEmbed, notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'roleinfo',
@@ -10,10 +11,12 @@ export const command = {
 	run: async (bot, message, args) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
+		const piedDePage = await footerEmbed(message.guild, config);
+
 		const role = message.mentions.roles.first() || message.guild.roles.cache.get(args[0]);
 
 		if (!role) {
-			return message.reply({ content: "Le rôle n'existe pas.", allowedMentions: { repliedUser: false } });
+			return send(message.channel, notice("Le rôle n'existe pas.", config.color));
 		}
 
 		const memberCount = role.members.size;
@@ -30,7 +33,7 @@ export const command = {
 				{ name: 'Nombre de membres', value: `${memberCount}`, inline: true },
 				{ name: 'Permissions', value: role.permissions.toArray().map(perm => PermissionsBitField.Flags[perm]).join(', ') || 'Aucune permission', inline: false }
 			)
-			.setFooter({ text: bot.user.username });
+			.setFooter(piedDePage);
 
 		return message.reply({ embeds: [embed], allowedMentions: { repliedUser: false } });
 	},

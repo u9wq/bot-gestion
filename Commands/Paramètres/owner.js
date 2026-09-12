@@ -3,7 +3,7 @@ import db from '#core/db.js';
 import config from '#core/config.js';
 import Discord from 'discord.js';
 import { denyIfNoPerm } from '#core/perms.js';
-import { notice, send } from '#core/ui.js';
+import { notice, send, footerEmbed } from '#core/ui.js';
 
 export const command = {
 	name: 'owner',
@@ -12,6 +12,8 @@ export const command = {
 	help: 'owner',
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
+
+		const piedDePage = await footerEmbed(message.guild, config);
 
 		if (args.length === 0) {
 			db.all('SELECT id FROM owner', [], async (err, rows) => {
@@ -29,9 +31,9 @@ export const command = {
 
 				const generateEmbed = async (page) => {
 					const embed = new Discord.EmbedBuilder()
-						.setTitle('Owner')
+						.setTitle(`Owner · ${rows.length} personnes · ${page}/${totalPages}`)
 						.setColor(config.color)
-						.setFooter({ text: `${rows.length} personnes - ${page}/${totalPages}` });
+						.setFooter(piedDePage);
 
 					const start = (page - 1) * 10;
 					const end = Math.min(start + 10, rows.length);

@@ -2,7 +2,7 @@ import * as Discord from "discord.js";
 import db from "#core/db.js";
 import { EmbedBuilder } from "discord.js";
 import { denyIfNoPerm } from '#core/perms.js';
-import { notice, send } from '#core/ui.js';
+import { notice, send, footerEmbed } from '#core/ui.js';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -14,6 +14,8 @@ export const command = {
 	help: 'whitelist [mention/id]\nwhitelist',
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
+
+		const piedDePage = await footerEmbed(message.guild, config);
 
 		if (args.length === 0) {
 			db.all('SELECT id FROM whitelist', [], async (err, rows) => {
@@ -31,9 +33,9 @@ export const command = {
 
 				const generateEmbed = async (page) => {
 					const embed = new Discord.EmbedBuilder()
-						.setTitle('Whitelist')
+						.setTitle(`Whitelist · ${rows.length} personnes · ${page}/${totalPages}`)
 						.setColor(config.color)
-						.setFooter({ text: `${rows.length} personnes - ${page}/${totalPages}` });
+						.setFooter(piedDePage);
 
 					const start = (page - 1) * ITEMS_PER_PAGE;
 					const end = Math.min(start + ITEMS_PER_PAGE, rows.length);

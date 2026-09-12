@@ -7,6 +7,7 @@ import { estActif } from "#core/modules.js";
 import { checkPermInteraction } from "#core/perms.js";
 import { archiverTicket } from "#core/transcript.js";
 import { lireTos, ecrireTos, MAX_TEXTE, MAX_TITRE } from "#core/tos.js";
+import { menuAide, PREFIXE_MENU as PREFIXE_AIDE } from "../Commands/Informations/help.js";
 
 /**
  * Rattachement des identifiants de composants à leur module.
@@ -122,6 +123,12 @@ export default {
 		}
 
 		if (interaction.customId && !composantAutorise(interaction.customId)) return;
+
+		// Menu de +help : traité ici plutôt que par un collecteur, pour qu'il
+		// reste utilisable après une minute et après un redémarrage du bot.
+		if (interaction.isStringSelectMenu() && interaction.customId.startsWith(PREFIXE_AIDE)) {
+			return menuAide(bot, interaction);
+		}
 
 		// Edition des conditions de service : le bouton pose par +settos ouvre une
 		// modale pre-remplie avec le texte en vigueur.

@@ -1,6 +1,7 @@
 import Discord from "discord.js"
 import { EmbedBuilder } from "discord.js";
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'snipe',
@@ -19,7 +20,7 @@ export const command = {
 		const logsalon = deletedMessages.get(message.channel.id);
 
 		if (!logsalon) {
-			return message.reply({ content: "Aucun message n'a été supprimé récemment", allowedMentions: { repliedUser: false } });
+			return send(message.channel, notice("Aucun message n'a été supprimé récemment", config.color));
 		}
 
 		const { msg, content } = logsalon;

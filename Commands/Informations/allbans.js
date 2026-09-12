@@ -1,6 +1,7 @@
 import { EmbedBuilder } from 'discord.js';
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { footerEmbed, notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'allbans',
@@ -10,17 +11,19 @@ export const command = {
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
+		const piedDePage = await footerEmbed(message.guild, config);
+
 		const bans = await message.guild.bans.fetch();
 
 		if (bans.size === 0) {
-			return message.reply({ content: "Aucune personne a été banni sur le serveur.", allowedMentions: { repliedUser: false } });
+			return send(message.channel, notice("Aucune personne a été banni sur le serveur.", config.color));
 		}
 
 		const embed = new EmbedBuilder()
 			.setTitle('Liste des bannissements')
 			.setDescription(bans.map(ban => `<@${ban.user.id}> - ${ban.user.tag}`).join('\n'))
 			.setColor(config.color)
-			.setFooter({ text: bot.user.username });
+			.setFooter(piedDePage);
 
 		return message.reply({ embeds: [embed], allowedMentions: { repliedUser: false } });
 	},

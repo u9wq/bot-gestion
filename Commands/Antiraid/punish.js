@@ -2,7 +2,7 @@ import { EmbedBuilder } from 'discord.js';
 import db from '#core/db.js';
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
-import { notice, send } from '#core/ui.js';
+import { notice, send, footerEmbed } from '#core/ui.js';
 
 export const command = {
 	name: 'punish',
@@ -11,6 +11,8 @@ export const command = {
 	help: 'punish <module> <ban/kick/derank/timeout>',
 	run: async (bot, message, args) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
+
+		const piedDePage = await footerEmbed(message.guild, config);
 
 		const [module, sanction] = args;
 
@@ -39,7 +41,7 @@ export const command = {
 				const embed = new EmbedBuilder()
 					.setDescription(description)
 					.setColor(config.color)
-					.setFooter({ text: bot.user.username });
+					.setFooter(piedDePage);
 
 				return message.reply({ embeds: [embed], allowedMentions: { repliedUser: false } });
 			});
@@ -79,7 +81,7 @@ export const command = {
 					const embed = new EmbedBuilder()
 						.setDescription(description)
 						.setColor(config.color)
-						.setFooter({ text: bot.user.username });
+						.setFooter(piedDePage);
 
 					message.reply({ embeds: [embed], allowedMentions: { repliedUser: false } });
 				});

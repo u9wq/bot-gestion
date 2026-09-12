@@ -1,6 +1,7 @@
 import { EmbedBuilder, ButtonBuilder, ButtonStyle, ActionRowBuilder } from 'discord.js';
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'pic',
@@ -15,7 +16,7 @@ export const command = {
 		let user = message.mentions.users.first() || (args[0] ? await bot.users.fetch(args[0]).catch(() => null) : message.author);
 
 		if (!user) {
-			return message.reply({ content: "L'utilisateur n'existe pas", allowedMentions: { repliedUser: false } });
+			return send(message.channel, notice("L'utilisateur n'existe pas", config.color));
 		}
 		const avatarURL = user.displayAvatarURL({ dynamic: true, size: 1024 });
 

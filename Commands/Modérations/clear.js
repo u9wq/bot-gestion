@@ -3,6 +3,7 @@ import { EmbedBuilder } from "discord.js";
 import config from '#core/config.js';
 import sendLog from "../../Events/sendlog.js";
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'clear',
@@ -22,7 +23,7 @@ export const command = {
 
 		const fetched = await message.channel.messages.fetch({ limit: amount });
 		await message.channel.bulkDelete(fetched);
-		const response = await message.channel.send(`Les messages viennent d'être supprimés par ${message.author}`);
+		const response = await send(message.channel, notice(`Les messages viennent d'être supprimés par ${message.author}`, config.color), { allowedMentions: { parse: [] } });
 		const embed = new Discord.EmbedBuilder()
 			.setColor(config.color)
 			.setDescription(`<@${message.author.id}> a supprimé ${amount - 1} messages dans le salon <#${message.channel.id}>`)

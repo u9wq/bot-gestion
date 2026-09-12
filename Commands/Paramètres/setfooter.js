@@ -41,7 +41,7 @@ export const command = {
 		await setFooterName(message.guild, nom);
 
 		return send(message.channel, notice(
-			`Bas de page activé.\n-# ${nom} · MAJ <t:${Math.floor(Date.now() / 1000)}:R>`,
+			`Bas de page activé, il s'affichera ainsi sur tous les panneaux et embeds :\n-# ${nom}`,
 			config.color
 		));
 	},

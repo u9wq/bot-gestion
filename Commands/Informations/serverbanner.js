@@ -1,6 +1,7 @@
 import { EmbedBuilder, ButtonBuilder, ButtonStyle, ActionRowBuilder } from 'discord.js';
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'serverbanner',
@@ -28,7 +29,7 @@ export const command = {
 
 			return message.reply({ embeds: [embed], components: [actionRow], allowedMentions: { repliedUser: false } });
 		} else {
-			return message.reply({ content: 'Ce serveur n\'a pas de bannière.', allowedMentions: { repliedUser: false } });
+			return send(message.channel, notice('Ce serveur n\'a pas de bannière.', config.color));
 		}
 	},
 }

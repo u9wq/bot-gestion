@@ -65,11 +65,22 @@ export function clearFooterName(guild) {
 	});
 }
 
-export async function footerText(guild, config, { updated = true } = {}) {
+/**
+ * Bas de page d'un panneau : exactement le texte choisi avec +setfooter, rien
+ * de plus. L'option `updated` ajoutait « MAJ il y a … » ; elle est conservée
+ * dans la signature pour ne pas casser les appels, mais n'a plus d'effet.
+ */
+export async function footerText(guild, config) {
+	return getFooterName(guild, config);
+}
+
+/**
+ * Même règle pour un embed classique. Renvoie de quoi passer directement à
+ * setFooter : `null` retire le bas de page quand aucun texte n'est défini.
+ */
+export async function footerEmbed(guild, config) {
 	const name = await getFooterName(guild, config);
-	if (!name) return null;
-	if (!updated) return name;
-	return `${name} · MAJ <t:${Math.floor(Date.now() / 1000)}:R>`;
+	return name ? { text: name } : null;
 }
 
 export function panel({ title, body, banner, accent, footer, components = [], accessory }) {

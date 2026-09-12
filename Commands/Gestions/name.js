@@ -18,10 +18,10 @@ export const command = {
 
 		try {
 			await bot.user.setUsername(newName);
-			return message.reply({ content: `Le nouveau nom est magnifique (${newName})`, allowedMentions: { repliedUser: false } });
+			return send(message.channel, notice(`Le nouveau nom est magnifique (${newName})`, config.color));
 		} catch (error) {
 			console.error(error);
-			return message.reply({ content: `Une erreur est survenue`, allowedMentions: { repliedUser: false } });
+			return send(message.channel, notice(`Une erreur est survenue`, config.color));
 		}
 	},
 };

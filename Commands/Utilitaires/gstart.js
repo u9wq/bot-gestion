@@ -1,6 +1,7 @@
 import db from "#core/db.js";
 import ms from "ms";
 import { denyIfNoPerm } from '#core/perms.js';
+import { getFooterName, notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'gstart',
@@ -10,16 +11,21 @@ export const command = {
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
-		if (!args[0] || !args[1] || !args[2]) return;
+		const usage = () => send(message.channel, notice(`Usage : \`${config.prefix}gstart <durée> <gagnants> <prix>\`\nExemple : \`${config.prefix}gstart 1d 1 Nitro\``, config.color));
+
+		if (!args[0] || !args[1] || !args[2]) return usage();
 
 		let duration = args[0];
-		if (!duration || isNaN(ms(duration))) return;
+		if (!duration || isNaN(ms(duration))) return usage();
 
 		let winnerCount = parseInt(args[1]);
-		if (isNaN(winnerCount) || winnerCount <= 0) return;
+		if (isNaN(winnerCount) || winnerCount <= 0) return usage();
 
 		let prize = args.slice(2).join(" ");
-		if (!prize) return;
+		if (!prize) return usage();
+
+		// Bas de page du giveaway : le texte de +setfooter, ou rien.
+		const piedDePage = (await getFooterName(message.guild, config)) || '';
 
 		await message.delete();
 
@@ -49,8 +55,8 @@ export const command = {
 				winMessage: `Felicitations, {winners} a gagne **${prize}**!`,
 				noWinner: 'Pas assez de participant',
 				winners: "Gagnant(s)",
-				endedAt: "Termine",
-				embedFooter: 'Termine',
+				endedAt: piedDePage,
+				embedFooter: piedDePage,
 				hostedBy: `Organise par: ${message.author}`,
 			}
 		});

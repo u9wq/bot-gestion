@@ -19,10 +19,10 @@ export const command = {
 
 		try {
 			await bot.user.setAvatar(avatarURL);
-			return message.reply({ content: "La photo de profil a bien été changée.", allowedMentions: { repliedUser: false } });
+			return send(message.channel, notice("La photo de profil a bien été changée.", config.color));
 		} catch (error) {
 			console.error(error);
-			return message.reply({ content: "Une erreur est survenue.", allowedMentions: { repliedUser: false } });
+			return send(message.channel, notice("Une erreur est survenue.", config.color));
 		}
 	},
 }

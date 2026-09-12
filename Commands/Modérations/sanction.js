@@ -4,7 +4,7 @@ import { EmbedBuilder, ActionRowBuilder, ButtonBuilder } from "discord.js";
 import { formatDistanceToNow, parseISO, isToday, isYesterday } from 'date-fns'
 import { fr } from "date-fns/locale";
 import { denyIfNoPerm } from '#core/perms.js';
-import { notice, send } from '#core/ui.js';
+import { notice, send, footerEmbed } from '#core/ui.js';
 
 const sancparpage = 5;
 
@@ -29,6 +29,8 @@ export const command = {
 	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
+		const piedDePage = await footerEmbed(message.guild, config);
+
 		const user = message.mentions.users.first() || await bot.users.fetch(args[0]).catch(() => null);
 		if (!user) return send(message.channel, notice("L'utilisateur n'existe pas", config.color));
 
@@ -45,9 +47,9 @@ export const command = {
 
 			const generateEmbed = (page) => {
 				const embed = new Discord.EmbedBuilder()
-					.setTitle(`Sanctions de ${user.tag}`)
+					.setTitle(`Sanctions de ${user.tag} · ${page}/${totalPages}`)
 					.setColor(config.color)
-					.setFooter({ text: `Page ${page} sur ${totalPages}` });
+					.setFooter(piedDePage);
 
 				const start = (page - 1) * sancparpage;
 				const end = Math.min(start + sancparpage, rows.length);

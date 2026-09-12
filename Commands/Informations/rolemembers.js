@@ -1,6 +1,7 @@
 import { EmbedBuilder, ButtonBuilder, ButtonStyle, ActionRowBuilder } from 'discord.js';
 import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
+import { footerEmbed, notice, send } from '#core/ui.js';
 
 export const command = {
 	name: 'rolemembers',
@@ -10,16 +11,18 @@ export const command = {
 	run: async (bot, message, args) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
+		const piedDePage = await footerEmbed(message.guild, config);
+
 
 		const role = message.mentions.roles.first() || message.guild.roles.cache.get(args[0]);
 
 		if (!role) {
-			return message.reply({ content: "Le rôle n'existe pas ou n'est pas mentionné", allowedMentions: { repliedUser: false } });
+			return send(message.channel, notice("Le rôle n'existe pas ou n'est pas mentionné", config.color));
 		}
 
 
 		if (role.members.size === 0) {
-			return message.reply({ content: "Aucun membre n'a ce rôle", allowedMentions: { repliedUser: false } });
+			return send(message.channel, notice("Aucun membre n'a ce rôle", config.color));
 		}
 
 		const membersArray = role.members.map(member => `<@${member.id}>`);
@@ -33,10 +36,10 @@ export const command = {
 			const membersToShow = membersArray.slice(start, end).join('\n') || 'Aucun membre à afficher';
 
 			return new EmbedBuilder()
-				.setTitle(`Membres ayant le rôle ${role.name}`)
+				.setTitle(`Membres ayant le rôle ${role.name} · ${page + 1}/${totalPages}`)
 				.setDescription(membersToShow)
 				.setColor(role.color || config.color)
-				.setFooter({ text: `Page ${page + 1} / ${totalPages}` });
+				.setFooter(piedDePage);
 		};
 
 		const actionrow = () => {
