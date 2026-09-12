@@ -1,229 +1,144 @@
-import config from '#core/config.js';
-import { auditCommand } from "../Utils/audit.js";
-import { EmbedBuilder } from "discord.js";
-import db from "#core/db.js";
-import { estActif } from "#core/modules.js";
+import { EmbedBuilder } from 'discord.js';
+import { auditCommand } from '../Utils/audit.js';
+import { estActif } from '#core/modules.js';
 import { estExempt } from '#core/perms.js';
+import { notice, send, resolveColor } from '#core/ui.js';
+import { protections, sanctionner } from '#core/antiraid.js';
+import { salonsPiconly } from '../Utils/piconly.js';
 
 const ANTIRAID_LIVRE = estActif('antiraid');
 const spamMap = new Map();
+
+// Sans drapeau g : une expression /g garde sa position entre deux appels à
+// test(), et l'ancienne version laissait passer un lien sur deux.
+const LIEN = /https?:\/\/\S+/i;
+const INVITATION = /(discord\.gg|discord(app)?\.com\/invite)\/\S+/i;
+const GIF = /(tenor\.com|giphy\.com|\.gif(\?\S*)?$)/i;
 
 export default {
 	name: 'messageCreate',
 	async execute(message, bot, config) {
 		if (!message.guild || message.author.bot) return;
 
-		// Sans cette garde, chaque message déclenche jusqu'à neuf SELECT même
-		// quand toutes les protections sont désactivées : les modules antiraid
-		// se lisent en base à chaque appel. On coupe à la racine quand le module
-		// n'est pas livré sur l'instance.
-		if (ANTIRAID_LIVRE) {
-			await al(message);
-			await antiEveryone(message);
-			await antispam(message);
+		if (ANTIRAID_LIVRE && message.author.id !== message.guild.ownerId) {
+			// Une seule lecture de la configuration et un seul contrôle
+			// d'exemption par message, au lieu de trois de chaque.
+			const exempt = await estExempt(message.author.id, config);
+			if (!exempt) {
+				const p = await protections(message.guild.id);
+				if (await filtrer(message, p, config)) return;
+			}
 		}
 
-		await handleCommands(message, bot, config);
+		await executerCommande(message, bot, config);
 	},
 };
 
-const al = async (message) => {
-	if (await estExempt(message.author.id, config)) return;
+/** Applique les protections. Renvoie true si le message a été supprimé. */
+async function filtrer(message, p, config) {
+	const texte = message.content || '';
 
-	db.get('SELECT antilink, type FROM antiraid WHERE guild = ?', [message.guild.id], (err, row) => {
-		if (err) {
-			console.error('Error retrieving protections:', err);
-			return;
+	const piconly = await salonsPiconly(message.guild.id);
+	if (piconly.has(message.channel.id) && message.attachments.size === 0) {
+		await message.delete().catch(() => { });
+		return true;
+	}
+
+	if (p.antilink) {
+		const invitation = INVITATION.test(texte);
+		const liens = texte.split(/\s+/).filter((mot) => LIEN.test(mot));
+		const seulementDesGifs = liens.length > 0 && !invitation && liens.every((l) => GIF.test(l));
+
+		const interdit = p.type === 'invite' ? invitation : (invitation || (liens.length > 0 && !seulementDesGifs));
+		if (interdit) {
+			await message.delete().catch(() => { });
+			avertir(message, config, `<@${message.author.id}>, les ${p.type === 'invite' ? 'invitations' : 'liens'} ne sont pas autorisés ici.`);
+			await sanctionner(message.guild, message.author.id, 'antilink', config, `a envoyé un lien dans <#${message.channel.id}>.`);
+			return true;
 		}
+	}
 
-		if (row?.antilink) {
-			const patern = /(?:https?|ftp):\/\/[^\s/$.?#].[^\s]*/gi;
-			const bl = /(discord\.gg\/[^\s]+|discord(app)?\.com\/invite\/[^\s]+)/i;
-			const gifPattern = /\.(gif)$/i;
-			const wldom = /(tenor\.com|giphy\.com)/i;
+	if (p.antieveryone && message.mentions.everyone) {
+		await message.delete().catch(() => { });
+		await sanctionner(message.guild, message.author.id, 'antieveryone', config, `a mentionné everyone dans <#${message.channel.id}>.`);
+		return true;
+	}
 
-			if (patern.test(message.content)) {
-				const links = message.content.match(patern) || [];
-				const isInvite = bl.test(message.content);
-				const isGif = links.some(link => gifPattern.test(link) || wldom.test(link));
+	if (p.antispam) {
+		const limite = p.nombremessage || 3;
+		// La colonne vaut 10 par défaut en base, soit 10 ms si on la lit telle
+		// quelle : l'antispam activé sans réglage ne se déclenchait jamais.
+		const fenetre = p.sous >= 1000 ? p.sous : (p.sous || 10) * 1000;
 
-				if (isGif) return;
+		if (!spamMap.has(message.guild.id)) spamMap.set(message.guild.id, new Map());
+		const serveur = spamMap.get(message.guild.id);
+		const maintenant = Date.now();
+		const recents = (serveur.get(message.author.id) || []).filter((t) => maintenant - t < fenetre);
+		recents.push(maintenant);
+		serveur.set(message.author.id, recents);
 
-				if ((isInvite && row.type === 'invite') || row.type === 'all') {
-					message.delete().catch(console.error);
-
-					const embed = new EmbedBuilder()
-						.setColor(config.color)
-						.setDescription(`Vous n'avez pas le droit d'envoyer des liens <@${message.author.id}>`)
-					message.channel.send({ embeds: [embed] }).then(msg => {
-						setTimeout(() => {
-							msg.delete().catch(console.error);
-						}, 3000);
-					}).catch(console.error);
-
-					db.get('SELECT punition FROM punish WHERE guild = ? AND module = ?', [message.guild.id, 'antilink'], async (err, row) => {
-						const sanction = row?.punition || 'timeout';
-
-						if (sanction === 'ban') {
-							await message.member.ban({ reason: 'Antilink' });
-						} else if (sanction === 'kick') {
-							await message.member.kick('Antilink');
-						} else if (sanction === 'derank') {
-							await message.member.roles.set([], 'Antilink');
-						} else {
-							await message.member.timeout?.(60000, 'Antilink');
-						}
-
-					});
-				}
-			}
+		if (recents.length >= limite) {
+			serveur.set(message.author.id, []);
+			const resultat = await sanctionner(message.guild, message.author.id, 'antispam', config,
+				`a envoyé ${recents.length} messages en ${Math.round(fenetre / 1000)} s dans <#${message.channel.id}>.`,
+				{ dureeTimeout: p.timeout || 60000 });
+			avertir(message, config, `<@${message.author.id}> a été sanctionné pour spam. ${resultat}`);
 		}
-	});
-};
+	}
 
+	return false;
+}
 
-const antiEveryone = async (message) => {
-	if (await estExempt(message.author.id, config)) return;
-
-	db.get('SELECT antieveryone FROM antiraid WHERE guild = ?', [message.guild.id], async (err, row) => {
-		if (err || !row?.antieveryone) return;
-
-		if (message.mentions.everyone) {
-			try {
-				await message.delete();
-
-				const sanctionRow = await new Promise((resolve) => {
-					db.get('SELECT punition FROM punish WHERE guild = ? AND module = ?', [message.guild.id, 'antieveryone'], (err2, row2) => {
-						resolve(row2);
-					});
-				});
-				const sanction = sanctionRow?.punition || 'timeout';
-
-				const member = message.member;
-				if (!member) return;
-
-				if (sanction === 'ban') {
-					await member.ban({ reason: 'AntiEveryone' });
-				} else if (sanction === 'kick') {
-					await member.kick('AntiEveryone');
-				} else if (sanction === 'derank') {
-					await member.roles.set([], 'AntiEveryone');
-				} else {
-					await member.timeout?.(60000, 'AntiEveryone');
-				}
-			} catch (error) {
-				console.error('Erreur AntiEveryone:', error);
-			}
-		}
-	});
-};
-
-
-const antispam = async (message) => {
-	const checkbypass = await estExempt(message.author.id, config);
-	if (checkbypass) return;
-
-	db.get(
-		'SELECT antispam, nombremessage, sous, timeout FROM antiraid WHERE guild = ?',
-		[message.guild.id],
-		async (err, row) => {
-			if (err) {
-				console.error(err);
-				return;
-			}
-			if (!row?.antispam) {
-				return;
-			}
-			const count = row.nombremessage;
-			const sous = row.sous;
-			const timeoutMs = row.timeout;
-
-			const now = Date.now();
-			if (!spamMap.has(message.guild.id)) {
-				spamMap.set(message.guild.id, new Map());
-			}
-			const guildSpam = spamMap.get(message.guild.id);
-
-			let userTimestamps = guildSpam.get(message.author.id) || [];
-			userTimestamps = userTimestamps.filter(ts => now - ts < sous);
-			userTimestamps.push(now);
-			guildSpam.set(message.author.id, userTimestamps);
-
-			if (userTimestamps.length >= count) {
-				try {
-					db.get(
-						'SELECT punition FROM punish WHERE guild = ? AND module = ?',
-						[message.guild.id, 'antispam'],
-						async (err, punishRow) => {
-							if (err) {
-								console.error(err);
-								return;
-							}
-							const sanction = punishRow?.punition || 'timeout';
-							try {
-								if (sanction === 'ban') {
-									await message.member.ban({ reason: 'Antispam' });
-									message.channel.send(`<@${message.author.id}> a été banni pour spam.`);
-								} else if (sanction === 'kick') {
-									await message.member.kick('Antispam');
-									message.channel.send(`<@${message.author.id}> a été kick pour spam.`);
-								} else if (sanction === 'derank') {
-									await message.member.roles.set([], 'Antispam');
-									message.channel.send(`<@${message.author.id}> a été dérank pour spam.`);
-								} else {
-									await message.member.timeout(timeoutMs, 'Antispam');
-									message.channel.send(`<@${message.author.id}> a été timeout pour spam.`);
-								}
-								guildSpam.set(message.author.id, []);
-							}
-
-							catch (e) {
-								console.error(e);
-							}
-						}
-					);
-				} catch (e) {
-					console.error(e);
-				}
-			}
-		}
-	);
-};
+/** Avertissement court dans le salon : le détail permanent est dans les logs raid. */
+function avertir(message, config, texte) {
+	const embed = new EmbedBuilder().setColor(resolveColor(config.color)).setDescription(texte);
+	message.channel.send({ embeds: [embed], allowedMentions: { users: [message.author.id] } })
+		.then((m) => setTimeout(() => m.delete().catch(() => { }), 5000))
+		.catch(() => { });
+}
 
 /**
- * Repartiteur de commandes.
+ * Répartiteur de commandes.
  *
- * Deux entrees possibles : une mention du bot, ou le prefixe configure. Dans les
- * deux cas le premier mot devient le nom de commande, le reste les arguments.
- *
- * `bot.commands` contient a la fois les noms canoniques et les alias, tous
- * pointant vers le meme objet : une seule lecture suffit pour resoudre les deux.
+ * Deux entrées possibles : une mention du bot, ou le préfixe configuré. Dans
+ * les deux cas le premier mot devient le nom de commande, le reste les
+ * arguments. `bot.commands` contient noms et alias, tous pointant vers le même
+ * objet : une seule lecture suffit pour résoudre les deux.
  */
-const handleCommands = async (message, bot, config) => {
-	const prefixPing = () => message.reply({
-		content: `Mon préfixe est \`${config.prefix}\`.`,
-		allowedMentions: { repliedUser: false }
-	});
+async function executerCommande(message, bot, config) {
+	const mention = new RegExp(`^<@!?${bot.user.id}>`);
+	let contenu;
 
-	if (message.content.startsWith(`<@${bot.user.id}>`)) {
-		const args = message.content.slice(`<@${bot.user.id}>`.length).trim().split(/ +/);
-		const commandName = args.shift()?.toLowerCase();
-
-		if (!commandName) return prefixPing();
-
-		const commandFile = bot.commands.get(commandName);
-		if (!commandFile) return prefixPing();
-
-		auditCommand(message, commandFile.name, args, config).catch(() => { });
-		await commandFile.run(bot, message, args, config);
+	if (mention.test(message.content)) {
+		contenu = message.content.replace(mention, '').trim();
+		if (!contenu) {
+			return send(message.channel, notice(`Mon préfixe est \`${config.prefix}\`. Tape \`${config.prefix}help\` pour la liste des commandes.`, config.color));
+		}
 	} else if (message.content.startsWith(config.prefix)) {
-		const args = message.content.slice(config.prefix.length).trim().split(/ +/);
-		const commandName = args.shift()?.toLowerCase();
-
-		const commandFile = bot.commands.get(commandName);
-		if (!commandFile) return;
-
-		auditCommand(message, commandFile.name, args, config).catch(() => { });
-		await commandFile.run(bot, message, args, config);
+		contenu = message.content.slice(config.prefix.length).trim();
+	} else {
+		return;
 	}
-};
+
+	const args = contenu.split(/ +/);
+	const nom = args.shift()?.toLowerCase();
+	const commande = nom && bot.commands.get(nom);
+	if (!commande) {
+		if (!mention.test(message.content)) return;
+		return send(message.channel, notice(`Commande inconnue. Mon préfixe est \`${config.prefix}\`, tape \`${config.prefix}help\` pour la liste.`, config.color));
+	}
+
+	auditCommand(message, commande.name, args, config).catch(() => { });
+
+	// Filet commun : une erreur imprévue dans une commande répondait par un
+	// silence complet. Le membre sait maintenant que la commande a échoué.
+	try {
+		await commande.run(bot, message, args, config);
+	} catch (error) {
+		console.error(`[COMMANDE] ${commande.name} :`, error);
+		await send(message.channel, notice(
+			`La commande \`${config.prefix}${commande.name}\` a rencontré une erreur. Vérifie son utilisation avec \`${config.prefix}help ${commande.name}\`.`,
+			config.color
+		)).catch(() => { });
+	}
+}

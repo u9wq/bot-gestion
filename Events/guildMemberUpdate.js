@@ -1,126 +1,60 @@
 import { AuditLogEvent, EmbedBuilder } from 'discord.js';
-import sendLog from "./sendlog.js";
-import config from '#core/config.js';
-import db from "#core/db.js";
-import { estExempt } from '#core/perms.js';
+import sendLog from './sendlog.js';
+import { resolveColor } from '#core/ui.js';
+import { protections, executeurRecent, estProtege, sanctionner } from '#core/antiraid.js';
 
+function journal(member, config, texte, type) {
+	const embed = new EmbedBuilder()
+		.setColor(resolveColor(config?.color))
+		.setDescription(texte)
+		.setTimestamp();
+	sendLog(member.guild, embed, type);
+}
 
 export default {
 	name: 'guildMemberUpdate',
-	async execute(oldMember, newMember) {
-		if (oldMember.roles.cache.size === newMember.roles.cache.size) return;
-		let executor = null;
-
-		db.get('SELECT antirole FROM antiraid WHERE guild = ?', [newMember.guild.id], async (err, row) => {
-			if (err || !row?.antirole) return;
-
-			try {
-				const fetchedLogs = await newMember.guild.fetchAuditLogs({
-					limit: 5,
-					type: AuditLogEvent.MemberRoleUpdate,
-				});
-
-				const roleChange = fetchedLogs.entries.find(entry =>
-					entry.target.id === newMember.id &&
-					Date.now() - entry.createdTimestamp < 5000
-				);
-
-				if (!roleChange) return;
-
-				const executor = roleChange.executor;
-				const memberExecutor = await newMember.guild.members.fetch(executor.id).catch(() => null);
-
-				if (!memberExecutor || await estExempt(executor.id, config)) return;
-
-				db.get('SELECT punition FROM punish WHERE guild = ? AND module = ?', [newMember.guild.id, 'antirole'], async (err2, row2) => {
-					const sanction = row2?.punition || 'derank';
-
-					try {
-						if (sanction === 'ban') {
-							await memberExecutor.ban({ reason: 'AntiRole' });
-						} else if (sanction === 'kick') {
-							await memberExecutor.kick('AntiRole');
-						} else if (sanction === 'derank') {
-							await memberExecutor.roles.set([], 'AntiRole');
-						} else {
-							await memberExecutor.timeout?.(60000, 'AntiRole');
-						}
-					} catch (error) {
-						console.error('Erreur lors de la punition antirole :', error);
-					}
-				});
-			} catch (error) {
-				console.error('Erreur AntiRole :', error);
-			}
-		});
-
+	async execute(oldMember, newMember, bot, config) {
+		// Timeouts et boosts d'abord : l'ancienne version sortait dès que le
+		// nombre de rôles ne changeait pas, donc un timeout n'était jamais
+		// journalisé.
 		if (oldMember.communicationDisabledUntilTimestamp !== newMember.communicationDisabledUntilTimestamp) {
-			if (newMember.isCommunicationDisabled()) {
-				const embed = new EmbedBuilder()
-					.setColor(config.color)
-					.setDescription(`<@${newMember.id}> a été timeout jusqu'au <t:${Math.floor(newMember.communicationDisabledUntilTimestamp / 1000)}:F>`)
-					.setTimestamp();
-				sendLog(newMember.guild, embed, 'modlog');
-			} else {
-				const embed = new EmbedBuilder()
-					.setColor(config.color)
-					.setDescription(`<@${newMember.id}> n'est plus timeout`)
-					.setTimestamp();
-				sendLog(newMember.guild, embed, 'modlog');
-			}
+			journal(newMember, config, newMember.isCommunicationDisabled()
+				? `<@${newMember.id}> a été exclu temporairement jusqu'au <t:${Math.floor(newMember.communicationDisabledUntilTimestamp / 1000)}:F>`
+				: `<@${newMember.id}> n'est plus exclu temporairement`, 'modlog');
 		}
 
 		if (!oldMember.premiumSince && newMember.premiumSince) {
-			const embed = new EmbedBuilder()
-				.setColor(config.color)
-				.setDescription(`<@${newMember.id}> a boosté le serveur`)
-				.setTimestamp();
-			sendLog(newMember.guild, embed, 'boostlog');
+			journal(newMember, config, `<@${newMember.id}> a boosté le serveur`, 'boostlog');
 		} else if (oldMember.premiumSince && !newMember.premiumSince) {
-			const embed = new EmbedBuilder()
-				.setColor(config.color)
-				.setDescription(`<@${newMember.id}> a retiré son boost du serveur.`)
-				.setTimestamp();
-			sendLog(newMember.guild, embed, 'boostlog');
+			journal(newMember, config, `<@${newMember.id}> a retiré son boost`, 'boostlog');
 		}
 
-		if (!executor) {
-			try {
-				const fetchedLogs = await newMember.guild.fetchAuditLogs({
-					limit: 5,
-					type: AuditLogEvent.MemberRoleUpdate,
-				});
-				const roleChange = fetchedLogs.entries.find(entry =>
-					entry.target.id === newMember.id &&
-					Date.now() - entry.createdTimestamp < 5000
-				);
-				if (roleChange) executor = roleChange.executor;
-			} catch (e) { }
+		const ajoutes = newMember.roles.cache.filter((r) => !oldMember.roles.cache.has(r.id));
+		const retires = oldMember.roles.cache.filter((r) => !newMember.roles.cache.has(r.id));
+		if (ajoutes.size === 0 && retires.size === 0) return;
+
+		// Comparer les rôles un à un, pas leur nombre : un échange d'un rôle
+		// contre un autre passait inaperçu.
+		const auteur = await executeurRecent(newMember.guild, AuditLogEvent.MemberRoleUpdate, { cible: newMember.id });
+		const par = auteur ? ` par <@${auteur.id}>` : '';
+
+		if (ajoutes.size) {
+			journal(newMember, config, `<@${newMember.id}> a reçu ${ajoutes.map((r) => `<@&${r.id}>`).join(', ')}${par}`, 'rolelog');
+		}
+		if (retires.size) {
+			journal(newMember, config, `<@${newMember.id}> a perdu ${retires.map((r) => `<@&${r.id}>`).join(', ')}${par}`, 'rolelog');
 		}
 
-		const addedRoles = newMember.roles.cache.filter(r => !oldMember.roles.cache.has(r.id));
-		const removedRoles = oldMember.roles.cache.filter(r => !newMember.roles.cache.has(r.id));
+		if (!auteur || !ajoutes.size) return;
+		if (!(await protections(newMember.guild.id)).antirole) return;
 
-		if (addedRoles.size > 0) {
-			const embed = new EmbedBuilder()
-				.setColor(config.color)
-				.setDescription(
-					`<@${newMember.id}> a reçu le(s) rôle(s) : ${addedRoles.map(r => `<@&${r.id}>`).join(', ')}\n` +
-					(executor ? `Ajouté par: <@${executor.id}>` : '')
-				)
-				.setTimestamp();
-			sendLog(newMember.guild, embed, 'rolelog');
-		}
+		// Le bot lui-même est protégé : sans ça, l'autorole ou le captcha
+		// déclenchaient l'antirole contre le bot, puis sa propre sanction le
+		// redéclenchait.
+		if (await estProtege(newMember.guild, auteur.id, config)) return;
 
-		if (removedRoles.size > 0) {
-			const embed = new EmbedBuilder()
-				.setColor(config.color)
-				.setDescription(
-					`<@${newMember.id}> a perdu le(s) rôle(s) : ${removedRoles.map(r => `<@&${r.id}>`).join(', ')}\n` +
-					(executor ? `Retiré par: <@${executor.id}>` : '')
-				)
-				.setTimestamp();
-			sendLog(newMember.guild, embed, 'rolelog');
-		}
+		await newMember.roles.remove(ajoutes, 'Antirole').catch(() => { });
+		await sanctionner(newMember.guild, auteur.id, 'antirole', config,
+			`a ajouté ${ajoutes.map((r) => `<@&${r.id}>`).join(', ')} à <@${newMember.id}>. Rôle retiré.`);
 	},
 };

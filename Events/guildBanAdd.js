@@ -1,32 +1,26 @@
-import { EmbedBuilder, AuditLogEvent } from 'discord.js';
-import sendLog from "./sendlog.js";
-import config from '#core/config.js';
+import { AuditLogEvent, EmbedBuilder } from 'discord.js';
+import sendLog from './sendlog.js';
+import { resolveColor } from '#core/ui.js';
+import { protections, executeurRecent, estProtege, sanctionner } from '#core/antiraid.js';
 
 export default {
 	name: 'guildBanAdd',
-	async execute(ban) {
+	async execute(ban, bot, config) {
 		const { guild, user } = ban;
-		let executor = null;
-
-		try {
-			const fetchedLogs = await guild.fetchAuditLogs({
-				limit: 1,
-				type: AuditLogEvent.MemberBanAdd,
-			});
-			const banLog = fetchedLogs.entries.find(entry =>
-				entry.target.id === user.id &&
-				Date.now() - entry.createdTimestamp < 5000
-			);
-			if (banLog) executor = banLog.executor;
-		} catch (e) { }
+		const auteur = await executeurRecent(guild, AuditLogEvent.MemberBanAdd, { cible: user.id });
 
 		const embed = new EmbedBuilder()
-			.setColor(config.color)
-			.setDescription(
-				`<@${user.id}> a été banni du serveur` +
-				(executor ? ` par <@${executor.id}>` : '')
-			)
+			.setColor(resolveColor(config?.color))
+			.setDescription(`<@${user.id}> a été banni du serveur${auteur ? ` par <@${auteur.id}>` : ''}`)
 			.setTimestamp();
 		sendLog(guild, embed, 'modlog');
+
+		// L'antiban existait en commande et dans +protect, mais aucun événement ne
+		// le lisait : l'activer n'avait aucun effet.
+		if (!auteur || !(await protections(guild.id)).antiban) return;
+		if (await estProtege(guild, auteur.id, config)) return;
+
+		await guild.members.unban(user.id, 'Antiban').catch(() => { });
+		await sanctionner(guild, auteur.id, 'antiban', config, `a banni <@${user.id}>. Bannissement annulé.`);
 	}
 };

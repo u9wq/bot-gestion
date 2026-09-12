@@ -1,88 +1,48 @@
-import { ChannelType, PermissionFlagsBits, AuditLogEvent, EmbedBuilder } from 'discord.js';
-import sendLog from "./sendlog.js";
-import config from '#core/config.js';
-import db from "#core/db.js";
-import { estExempt } from '#core/perms.js';
+import { AuditLogEvent, ChannelType } from 'discord.js';
+import db from '#core/db.js';
+import { protections, executeurRecent, estProtege, sanctionner } from '#core/antiraid.js';
+import { readChannels, writeChannels } from '../Utils/logchannel.js';
 
 export default {
 	name: 'channelDelete',
-	async execute(channel) {
-		if (!channel || !channel.guild) return;
+	async execute(channel, bot, config) {
+		if (!channel?.guild) return;
 
-		db.get('SELECT antichannel FROM antiraid WHERE guild = ?', [channel.guild.id], async (err, row) => {
-			if (err || !row?.antichannel) return;
+		// Un salon temporaire ou un ticket supprimé à la main laissait sa ligne en
+		// base : on nettoie dans tous les cas, protection active ou non.
+		db.run('DELETE FROM tempvoc_channels WHERE channelId = ?', [channel.id]);
+		db.run('DELETE FROM ticketchannel WHERE channelId = ?', [channel.id]);
 
-			try {
-				const fetchedLogs = await channel.guild.fetchAuditLogs({
-					limit: 1,
-					type: AuditLogEvent.ChannelDelete,
-				});
+		if (!(await protections(channel.guild.id)).antichannel) return;
 
-				const deleteLog = fetchedLogs.entries.first();
-				if (!deleteLog) return;
+		const auteur = await executeurRecent(channel.guild, AuditLogEvent.ChannelDelete, { cible: channel.id });
+		if (!auteur || await estProtege(channel.guild, auteur.id, config)) return;
 
-				const executor = deleteLog.executor;
-				if (await estExempt(executor.id, config)) return;
+		let detail = `a supprimé le salon \`${channel.name}\`.`;
 
-				db.get('SELECT channels FROM logs WHERE guild = ?', [channel.guild.id], async (err, row) => {
-					if (err || !row?.channels) return;
+		// Un salon de logs est recréé à l'identique : sans lui, la suite de
+		// l'attaque ne serait plus journalisée.
+		const salons = await readChannels(channel.guild.id);
+		const nomLog = Object.keys(salons).find((nom) => salons[nom] === channel.id);
 
-					let channels = {};
-					try {
-						channels = JSON.parse(row.channels);
-					} catch (e) {
-						console.error('Erreur JSON channels logs:', e);
-						return;
-					}
+		if (nomLog) {
+			const recree = await channel.guild.channels.create({
+				name: channel.name,
+				type: ChannelType.GuildText,
+				parent: channel.parentId,
+				position: channel.rawPosition,
+				permissionOverwrites: channel.permissionOverwrites.cache.map((o) => ({
+					id: o.id, allow: o.allow.bitfield, deny: o.deny.bitfield
+				}))
+			}).catch(() => null);
 
-					const entry = Object.entries(channels).find(([name, id]) => id === channel.id);
-					if (!entry) return;
-
-					const logsCategory = channel.guild.channels.cache.find(
-						c => c.type === ChannelType.GuildCategory && c.name.toLowerCase() === 'logs'
-					);
-					if (!logsCategory) return;
-
-					const newChannel = await channel.guild.channels.create({
-						name: entry[0],
-						type: ChannelType.GuildText,
-						parent: logsCategory.id,
-						permissionOverwrites: [
-							{
-								id: channel.guild.roles.everyone.id,
-								deny: [PermissionFlagsBits.ViewChannel]
-							},
-							{
-								id: channel.guild.ownerId,
-								allow: [PermissionFlagsBits.ViewChannel]
-							}
-						],
-					});
-
-					try {
-						await newChannel.setPosition(channel.rawPosition);
-					} catch (e) { }
-
-					channels[entry[0]] = newChannel.id;
-					db.run(
-						`UPDATE logs SET channels = ? WHERE guild = ?`,
-						[JSON.stringify(channels), channel.guild.id],
-						(err2) => {
-							if (err2) console.error('Erreur mise à jour logs channels:', err2);
-						}
-					);
-
-					const embed = new EmbedBuilder()
-						.setColor(config.color)
-						.setDescription(`<@${executor.id}> a supprimé le salon \`${channel.name}\` (${channel.id}), il a été recréé <#${newChannel.id}>.`)
-						.setTimestamp();
-
-					sendLog(channel.guild, embed, 'raidlog');
-				});
-			} catch (error) {
-				console.error('Erreur dans channelDelete :', error);
+			if (recree) {
+				salons[nomLog] = recree.id;
+				await writeChannels(channel.guild.id, salons).catch(() => { });
+				detail += ` Salon de logs recréé : <#${recree.id}>.`;
 			}
 		}
-		)
+
+		await sanctionner(channel.guild, auteur.id, 'antichannel', config, detail);
 	}
-} 
+};

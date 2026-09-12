@@ -1,40 +1,19 @@
-import Discord from "discord.js"
-import config from '#core/config.js';
-import sendLog from "./sendlog.js";
-import db from "#core/db.js";
-import { estExempt } from '#core/perms.js';
+import { AuditLogEvent } from 'discord.js';
+import { protections, executeurRecent, estProtege, sanctionner } from '#core/antiraid.js';
 
 export default {
 	name: 'channelCreate',
-	async execute(channel) {
+	async execute(channel, bot, config) {
 		if (!channel.guild) return;
+		if (!(await protections(channel.guild.id)).antichannel) return;
 
-		db.get('SELECT antichannel FROM antiraid WHERE guild = ?', [channel.guild.id], async (err, row) => {
-			if (err || !row?.antichannel) return;
+		// Filtré sur ce salon précis : sinon la création d'un ticket par le bot
+		// pouvait être attribuée à la dernière personne qui avait créé un salon.
+		const auteur = await executeurRecent(channel.guild, AuditLogEvent.ChannelCreate, { cible: channel.id });
+		if (!auteur || await estProtege(channel.guild, auteur.id, config)) return;
 
-			try {
-				const fetchedLogs = await channel.guild.fetchAuditLogs({
-					limit: 1,
-					type: Discord.AuditLogEvent.ChannelCreate,
-				});
-
-				const creationLog = fetchedLogs.entries.first();
-				if (!creationLog) return;
-
-				const executor = creationLog.executor;
-				if (await estExempt(executor.id, config)) return;
-
-				await channel.delete('AntiChannel');
-
-				const embed = new Discord.EmbedBuilder()
-					.setColor(config.color)
-					.setDescription(`<@${executor.id}> a effacé le salon <#${channel.id}>`)
-					.setTimestamp();
-
-				sendLog(channel.guild, embed, 'raidlog');
-			} catch (error) {
-				console.error('Erreur AntiChannel :', error);
-			}
-		});
+		await channel.delete('Antichannel').catch(() => { });
+		await sanctionner(channel.guild, auteur.id, 'antichannel', config,
+			`a créé le salon \`${channel.name}\`, supprimé aussitôt.`);
 	},
 };

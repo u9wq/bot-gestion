@@ -1,40 +1,43 @@
 import db from '#core/db.js';
-import config from '#core/config.js';
 import { denyIfNoPerm } from '#core/perms.js';
 import { notice, send } from '#core/ui.js';
+import { protections } from '#core/antiraid.js';
 
 export const command = {
 	name: 'antilink',
-	helpname: 'antilink <on/off> [invite/all]',
-	description: "Active ou désactive l'antilink",
-	help: 'antilink on/off [invite/all]',
-	run: async (bot, message, args) => {
+	helpname: 'antilink [on/off] [invite/all]',
+	description: 'Supprime les liens envoyés par les membres non autorisés',
+	help: "antilink [on/off] [invite/all]\n`invite` ne bloque que les invitations Discord, `all` tous les liens. Les GIF Tenor et Giphy restent permis.\nSans argument, affiche l'état actuel.",
+	run: async (bot, message, args, config) => {
 		if (await denyIfNoPerm(message, command.name, config)) return;
 
-		if (!args[0] || ['on', 'off'].includes(args[0].toLowerCase()) === false) {
-			return message.reply({
-				content: 'Usage : `' + config.prefix + 'antilink <on/off> [invite/all]`',
-				allowedMentions: { repliedUser: false }
-			});
+		const choix = args[0]?.toLowerCase();
+
+		if (!['on', 'off'].includes(choix)) {
+			const p = await protections(message.guild.id);
+			return send(message.channel, notice(
+				`**Antilien** : ${p.antilink ? `activé (${p.type === 'invite' ? 'invitations seulement' : 'tous les liens'})` : 'désactivé'}\n` +
+				`-# \`${config.prefix}antilink on all\`, \`${config.prefix}antilink on invite\` ou \`${config.prefix}antilink off\``,
+				config.color
+			));
 		}
 
-		const guildId = message.guild.id;
-		const status = args[0].toLowerCase() === 'on' ? 1 : 0;
 		const type = args[1]?.toLowerCase() || 'all';
-
 		if (!['invite', 'all'].includes(type)) {
 			return send(message.channel, notice('Le type doit être `invite` ou `all`.', config.color));
 		}
 
-		db.run(`INSERT INTO antiraid (guild, antilink, type) VALUES (?, ?, ?)
-          ON CONFLICT(guild) DO UPDATE SET antilink = ?, type = ?`,
-			[guildId, status, type, status, type], (err) => {
-				if (err) return send(message.channel, notice('Erreur lors de la mise à jour des paramètres.', config.color));
-
-				const response = status ?
-					`L'antilink a bien été activée.` :
-					"L'antilink a bien été désactivée.";
-				message.reply(response);
-			});
+		const actif = choix === 'on' ? 1 : 0;
+		db.run(
+			'INSERT INTO antiraid (guild, antilink, type) VALUES (?, ?, ?) ON CONFLICT(guild) DO UPDATE SET antilink = excluded.antilink, type = excluded.type',
+			[message.guild.id, actif, type],
+			(err) => {
+				if (err) return send(message.channel, notice("L'antilien n'a pas pu être enregistré.", config.color));
+				send(message.channel, notice(
+					actif ? `**Antilien** activé : ${type === 'invite' ? 'invitations Discord bloquées' : 'tous les liens bloqués'}.` : '**Antilien** désactivé.',
+					config.color
+				));
+			}
+		);
 	},
-}
+};

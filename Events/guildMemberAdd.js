@@ -1,119 +1,102 @@
-import { ActivityType } from 'discord.js';
+import { ActivityType, AuditLogEvent, EmbedBuilder } from 'discord.js';
 import { updateStats } from './updateStats.js';
 import db from '#core/db.js';
-import { EmbedBuilder } from 'discord.js';
 import sendLog from './sendlog.js';
+import { resolveColor } from '#core/ui.js';
+import { protections, executeurRecent, estProtege, sanctionner } from '#core/antiraid.js';
 
 export const inviteCache = new Map();
+
+const lire = (sql, params) => new Promise((resolve) => {
+	db.get(sql, params, (err, row) => resolve(err ? null : row));
+});
 
 export default {
 	name: 'guildMemberAdd',
 	async execute(member, bot, config) {
+		const guild = member.guild;
+		const p = await protections(guild.id);
 
-		db.get('SELECT channels FROM ghostping WHERE guild = ?', [member.guild.id], async (err, row) => {
-			if (err || !row) return;
-			const channelIds = row.channels.split(',').filter(Boolean);
-			for (const id of channelIds) {
-				const channel = member.guild.channels.cache.get(id);
-				if (channel && channel.isTextBased()) {
-					try {
-						const msg = await channel.send(`<@${member.id}>`);
-						setTimeout(() => msg.delete().catch(() => { }), 1500);
-					} catch { }
-				}
-			}
-		});
-
-		db.get('SELECT antibot FROM antiraid WHERE guild = ?', [member.guild.id], async (err, row) => {
-			if (row && row.antibot === 1 && member.user.bot) {
-				try {
-					await member.kick('Antibot');
-				} catch (error) {
-					console.error(`Impossible de kick ${member.user.tag}:`, error);
-				}
+		// Un bot ajouté par un owner ou un membre whitelisté est accepté : avant,
+		// l'antibot expulsait tous les bots, y compris ceux du propriétaire.
+		if (p.antibot && member.user.bot) {
+			const auteur = await executeurRecent(guild, AuditLogEvent.BotAdd, { cible: member.id });
+			if (!auteur || !(await estProtege(guild, auteur.id, config))) {
+				await member.kick('Antibot').catch(() => { });
+				if (auteur) await sanctionner(guild, auteur.id, 'antibot', config, `a ajouté le bot <@${member.id}>, expulsé aussitôt.`);
 				return;
 			}
-		});
+		}
 
-
-		db.get('SELECT antitoken, antitokenjours FROM antiraid WHERE guild = ?', [member.guild.id], async (err, row) => {
-			if (err || !row?.antitoken) return;
-
-			const jours = row.antitokenjours || 7;
-			const ageMs = Date.now() - member.user.createdTimestamp;
-			if (ageMs >= jours * 24 * 60 * 60 * 1000) return;
-
-			try {
-				await member.kick(`Compte de moins de ${jours} jours - Antitoken`);
+		if (p.antitoken && !member.user.bot) {
+			const jours = p.antitokenjours || 7;
+			if (Date.now() - member.user.createdTimestamp < jours * 86400000) {
+				const expulse = await member.kick(`Compte de moins de ${jours} jours - Antitoken`).then(() => true).catch(() => false);
 
 				const embed = new EmbedBuilder()
-					.setDescription(`<@${member.id}> (${member.id}) a été expulsé : compte créé <t:${Math.floor(member.user.createdTimestamp / 1000)}:R>, minimum requis ${jours} jour(s).`)
-					.setColor(config?.color || 0xED4245)
+					.setTitle('Antitoken')
+					.setDescription(`<@${member.id}> (${member.id}) : compte créé <t:${Math.floor(member.user.createdTimestamp / 1000)}:R>, minimum requis ${jours} jour(s).\n${expulse ? 'Expulsé.' : "Expulsion impossible : vérifie les permissions du bot."}`)
+					.setColor(resolveColor(config?.color))
 					.setTimestamp();
+				sendLog(guild, embed, 'raidlog');
 
-				sendLog(member.guild, embed, 'raidlog');
-			} catch (error) {
-				console.error(`[ANTITOKEN] expulsion impossible pour ${member.user.tag} :`, error.message);
+				// Un compte expulsé ne doit recevoir ni rôle automatique ni message
+				// de bienvenue.
+				if (expulse) return;
 			}
-		});
+		}
 
-		db.get('SELECT id, texte FROM soutien WHERE guild = ?', [member.guild.id], async (err, row) => {
-			if (err || !row) return;
-			const soutienRoleId = row.id;
-			const soutienText = row.texte;
-			const customStatus = member.presence?.activities?.find(a => a.type === ActivityType.Custom);
-			function escapeRegExp(string) {
-				return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+		const ghostping = await lire('SELECT channels FROM ghostping WHERE guild = ?', [guild.id]);
+		for (const id of ghostping?.channels?.split(',').filter(Boolean) ?? []) {
+			const salon = guild.channels.cache.get(id);
+			if (!salon?.isTextBased()) continue;
+			const msg = await salon.send(`<@${member.id}>`).catch(() => null);
+			// Suppression voulue : le ghostping sert à notifier sans laisser de trace.
+			if (msg) setTimeout(() => msg.delete().catch(() => { }), 1500);
+		}
+
+		const soutien = await lire('SELECT id, texte FROM soutien WHERE guild = ?', [guild.id]);
+		if (soutien?.texte) {
+			const statut = member.presence?.activities?.find((a) => a.type === ActivityType.Custom)?.state;
+			if (statut?.toLowerCase().includes(soutien.texte.toLowerCase())) {
+				await member.roles.add(soutien.id, 'Soutien').catch(() => { });
 			}
-			if (
-				customStatus &&
-				customStatus.state &&
-				new RegExp(`(^|\\s)${escapeRegExp(soutienText)}(\\s|$)`, 'i').test(customStatus.state)
-			) {
-				try {
-					await member.roles.add(soutienRoleId, 'Soutien');
-				} catch (e) {
-					console.error('Erreur lors de l\'attribution du rôle soutien :', e);
-				}
-			}
-		});
+		}
 
-		db.get('SELECT roleId FROM autorole WHERE guildId = ?', [member.guild.id], async (err, row) => {
-			if (err || !row) return;
-			const role = member.guild.roles.cache.get(row.roleId);
-			if (role) await member.roles.add(role).catch(() => {});
-		});
+		const autorole = await lire('SELECT roleId FROM autorole WHERE guildId = ?', [guild.id]);
+		if (autorole && !member.user.bot) {
+			await member.roles.add(autorole.roleId, 'Rôle automatique').catch(() => { });
+		}
 
-		db.get('SELECT channel, message FROM joinsettings WHERE guildId = ?', [member.guild.id], async (err, row) => {
-			if (err || !row || row.channel === 'off') return;
-			const channel = member.guild.channels.cache.get(row.channel);
-			if (!channel) return;
-			let msg = row.message
+		const bienvenue = await lire('SELECT channel, message FROM joinsettings WHERE guildId = ?', [guild.id]);
+		if (bienvenue?.message && bienvenue.channel !== 'off') {
+			const salon = guild.channels.cache.get(bienvenue.channel);
+			const texte = bienvenue.message
 				.replace(/{user}/g, `<@${member.id}>`)
 				.replace(/{user.name}/g, member.user.username)
 				.replace(/{user.tag}/g, member.user.tag)
 				.replace(/{user.id}/g, member.id)
-				.replace(/{guild}/g, member.guild.name)
-				.replace(/{guild.memberCount}/g, member.guild.memberCount);
-			channel.send({ content: msg }).catch(() => { });
-		});
+				.replace(/{guild}/g, guild.name)
+				.replace(/{guild.memberCount}/g, String(guild.memberCount));
+			await salon?.send({ content: texte, allowedMentions: { users: [member.id] } }).catch(() => { });
+		}
 
 		// Suivi des invitations pour les giveaways (une invitation créée par un bot ne compte pas)
 		try {
-			const newInvites = await member.guild.invites.fetch();
-			const cachedInvites = inviteCache.get(member.guild.id) || new Map();
-			const used = newInvites.find(i => (cachedInvites.get(i.code) ?? 0) < i.uses);
-			inviteCache.set(member.guild.id, new Map(newInvites.map(i => [i.code, i.uses])));
+			const invitations = await guild.invites.fetch();
+			const avant = inviteCache.get(guild.id) || new Map();
+			const utilisee = invitations.find((i) => (avant.get(i.code) ?? 0) < i.uses);
+			inviteCache.set(guild.id, new Map(invitations.map((i) => [i.code, i.uses])));
 
-			if (used?.inviter && !used.inviter.bot) {
+			if (utilisee?.inviter && !utilisee.inviter.bot && !member.user.bot) {
 				db.run(
 					`INSERT INTO giveaway_invites (guildId, userId, invites) VALUES (?, ?, 1)
 					ON CONFLICT(guildId, userId) DO UPDATE SET invites = invites + 1`,
-					[member.guild.id, used.inviter.id]
+					[guild.id, utilisee.inviter.id]
 				);
 			}
-		} catch {}
+		} catch { }
 
-		updateStats(member.guild);
+		updateStats(guild);
 	}
 };

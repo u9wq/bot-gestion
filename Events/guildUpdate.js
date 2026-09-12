@@ -1,127 +1,40 @@
-import { AuditLogEvent, EmbedBuilder } from 'discord.js';
-import sendLog from "./sendlog.js";
-import config from '#core/config.js';
-import db from "#core/db.js";
-import { estExempt } from '#core/perms.js';
+import { AuditLogEvent } from 'discord.js';
+import { protections, executeurRecent, estProtege, sanctionner } from '#core/antiraid.js';
 
+/**
+ * Clés du journal d'audit qui correspondent à une vraie modification des
+ * paramètres. guildUpdate se déclenche aussi pour un boost ou un changement de
+ * nombre de membres : ces cas n'ont pas d'entrée d'audit récente, et ne doivent
+ * rien sanctionner.
+ */
 export default {
 	name: 'guildUpdate',
-	async execute(oldGuild, newGuild) {
+	async execute(oldGuild, newGuild, bot, config) {
+		const p = await protections(newGuild.id);
+		if (!p.antivanity && !p.antiupdate) return;
 
-		if (oldGuild.vanityURLCode !== newGuild.vanityURLCode) {
-			const oldVanity = oldGuild.vanityURLCode;
-			const newVanity = newGuild.vanityURLCode;
+		const vanityChange = oldGuild.vanityURLCode !== newGuild.vanityURLCode;
 
-			db.get('SELECT antivanity FROM antiraid WHERE guild = ?', [newGuild.id], async (err, row) => {
-				if (!err && row?.antivanity) {
-					try {
-						const logs = await newGuild.fetchAuditLogs({ type: AuditLogEvent.GuildUpdate, limit: 5 });
-						const entry = logs.entries.find(e =>
-							e.changes.some(c => c.key === 'vanity_url_code' && c.new === newVanity)
-						);
-						if (entry) {
-							const executor = entry.executor;
-							const member = await newGuild.members.fetch(executor.id).catch(() => null);
-
-							const embed = new EmbedBuilder()
-								.setColor(config.color)
-								.setAuthor({ name: executor.tag, iconURL: executor.displayAvatarURL() })
-								.setDescription(`<@${executor.id}> a modifié le vanity`)
-								.setTimestamp();
-							sendLog(newGuild, embed, 'raidlog');
-
-							if (!(await estExempt(executor.id, config))) {
-								if (oldVanity) {
-									try {
-										await newGuild.editVanityURL(oldVanity);
-									} catch (err) {
-										console.error('Erreur lors de la restauration du vanity URL:', err);
-									}
-								}
-
-								db.get('SELECT punition FROM punish WHERE guild = ? AND module = ?', [newGuild.id, 'antivanity'], async (err2, row2) => {
-									const sanction = row2?.punition || 'derank';
-									try {
-										if (!member) return;
-										if (sanction === 'ban') {
-											await member.ban({ reason: 'AntiVanity' });
-										} else if (sanction === 'kick') {
-											await member.kick('AntiVanity');
-										} else if (sanction === 'derank') {
-											await member.roles.set([], 'AntiVanity');
-										} else {
-											await member.timeout?.(60000, 'AntiVanity');
-										}
-									} catch (error) {
-										console.error('Erreur lors de la punition AntiVanity :', error);
-									}
-								});
-							}
-						}
-					} catch (error) {
-						console.error('Erreur dans AntiVanity :', error);
-					}
-				}
+		if (vanityChange && p.antivanity) {
+			const auteur = await executeurRecent(newGuild, AuditLogEvent.GuildUpdate, {
+				filtre: (e) => e.changes.some((c) => c.key === 'vanity_url_code')
 			});
+			if (!auteur || await estProtege(newGuild, auteur.id, config)) return;
+
+			let detail = `a modifié l'URL personnalisée (\`${oldGuild.vanityURLCode || 'aucune'}\` → \`${newGuild.vanityURLCode || 'aucune'}\`).`;
+			if (oldGuild.vanityURLCode) {
+				const restauree = await newGuild.editVanityURL(oldGuild.vanityURLCode).then(() => true).catch(() => false);
+				detail += restauree ? ' Ancienne URL restaurée.' : " L'ancienne URL n'a pas pu être restaurée.";
+			}
+
+			return sanctionner(newGuild, auteur.id, 'antivanity', config, detail);
 		}
 
-		const changedKeys = [];
-		for (const change of newGuild?._updates?.changes || []) {
-			changedKeys.push(change.key);
-		}
-		const hasOtherChanges = JSON.stringify(oldGuild) !== JSON.stringify(newGuild) && oldGuild.vanityURLCode === newGuild.vanityURLCode;
+		if (!vanityChange && p.antiupdate) {
+			const auteur = await executeurRecent(newGuild, AuditLogEvent.GuildUpdate);
+			if (!auteur || await estProtege(newGuild, auteur.id, config)) return;
 
-		if (hasOtherChanges) {
-			db.get('SELECT antiupdate FROM antiraid WHERE guild = ?', [newGuild.id], async (err, row) => {
-				if (err || !row?.antiupdate) return;
-
-				try {
-					const fetchedLogs = await newGuild.fetchAuditLogs({
-						limit: 1,
-						type: AuditLogEvent.GuildUpdate,
-					});
-
-					const updateLog = fetchedLogs.entries.first();
-					if (!updateLog) return;
-
-					const executor = updateLog.executor;
-					const member = await newGuild.members.fetch(executor.id).catch(() => null);
-					if (!member) return;
-
-					const embed = new EmbedBuilder()
-						.setColor(config.color)
-						.setAuthor({ name: executor.tag, iconURL: executor.displayAvatarURL() })
-						.setDescription(`<@${executor.id}> a modifié des paramètres du serveur.`)
-						.setTimestamp();
-					sendLog(newGuild, embed, 'raidlog');
-
-					try {
-						if (await estExempt(executor.id, config)) return;
-						db.get('SELECT punition FROM punish WHERE guild = ? AND module = ?', [newGuild.id, 'antiupdate'], async (err2, row2) => {
-							const sanction = row2?.punition || 'derank';
-							try {
-								if (!member) return;
-								if (sanction === 'ban') {
-									await member.ban({ reason: 'AntiUpdate' });
-								} else if (sanction === 'kick') {
-									await member.kick('AntiUpdate');
-								} else if (sanction === 'derank') {
-									await member.roles.set([], 'AntiUpdate');
-								} else {
-									await member.timeout?.(60000, 'AntiUpdate');
-								}
-							} catch (error) {
-								console.error('Erreur lors de la punition AntiUpdate :', error);
-							}
-						});
-					} catch (error) {
-						console.error('Erreur lors du derank AntiUpdate:', error);
-					}
-				} catch (error) {
-					console.error('Erreur event AntiUpdate:', error);
-				}
-			});
+			return sanctionner(newGuild, auteur.id, 'antiupdate', config, 'a modifié les paramètres du serveur.');
 		}
 	},
 };
-
