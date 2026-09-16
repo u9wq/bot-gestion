@@ -5,8 +5,8 @@ discord.js v14. Il couvre la modération, la protection contre les raids, un
 système de tickets, la journalisation des événements du serveur et plusieurs
 fonctions d'animation.
 
-Le projet compte **109 commandes** réparties en 9 catégories, **17 écouteurs
-d'événements** et une base SQLite de 34 tables. L'ensemble est configurable
+Le projet compte **111 commandes** réparties en 9 catégories, **17 écouteurs
+d'événements** et une base SQLite de 37 tables. L'ensemble est configurable
 depuis Discord : à l'exception du token, aucun réglage ne demande d'éditer un
 fichier.
 
@@ -67,7 +67,7 @@ serveur de base de données.
 ```
 index.js               point d'entrée unique
 command.template.js    gabarit de commande, jamais chargé par le bot
-Commands/              109 commandes à préfixe, un dossier par catégorie
+Commands/              111 commandes à préfixe, un dossier par catégorie
 SlashCommands/         commandes slash
 Events/                17 écouteurs d'événements Discord
 Handler/               chargeurs et branchements
@@ -459,60 +459,62 @@ Par défaut aucun niveau n'est attribué : seul un owner peut lancer des command
 ## Commandes
 
 Les paramètres entre chevrons sont obligatoires, ceux entre crochets facultatifs.
-`+help` n'affiche à chaque membre que les commandes auxquelles il a accès.
+`+help` n'affiche à chaque membre que les commandes auxquelles il a accès, et `+help <commande>` détaille chacune.
 
 ### Modérations — 18
 
 | Commande | Rôle |
 | --- | --- |
-| `+addrole <mention/id> <@role/id>` | Ajoute un rôle à un membre. |
-| `+ban <mention/id> <raison>` | Permet de bannir un membre. |
-| `+clear [nombre]` | Permet de supprimer le nombre de messages donné |
-| `+delallsanction <mention/id>` | Permet d'effacer toutes les sanctions d'un membre |
-| `+delrole <mention/id> <@role/id>` | Retire un rôle à un membre. |
-| `+delsanction <mention/id> <nombre>` | Permet de retirer la sanction d'un membre |
-| `+derank <mention/id> <raison>` | Permet de derank un membre. |
-| `+kick <mention/id> <raison>` | Permet de kick un membre. |
-| `+lock [salon]` | Permet de verrouiller un salon |
-| `+mute <mention/id> [1s/1m/1h/1d]` | Mute un membre. |
-| `+piconly <#salon>` | Permet de définir un salon pour le piconly. |
-| `+renew [salon]` | Permet de recréer un salon |
-| `+sanction [mention/id]` | Permet de voir la liste des sanctions d'un membre |
-| `+unban <id>` | Permet de unban |
-| `+unlock [salon]` | Permet de déverrouiller un salon |
-| `+unmute <mention/id>` | Retire le timeout d'un membre. |
-| `+vmute <mention/id> <durée> <raison>` | Permet de mute une personne en vocal. |
-| `+warn <mention/id> <raison>` | Permet de sanctionner un membre |
+| `+addrole <mention/id> <@rôle/id>` | Ajoute un rôle à un membre |
+| `+ban <mention/id> [raison]` | Bannit un membre, ou un compte absent du serveur par son identifiant |
+| `+clear <nombre>` | Supprime les derniers messages du salon |
+| `+delallsanction <mention/id>` | Efface tout l'historique de sanctions d'un membre |
+| `+delrole <mention/id> <@rôle/id>` | Retire un rôle à un membre |
+| `+delsanction <mention/id> <numéro>` | Retire une sanction de l'historique d'un membre |
+| `+derank <mention/id> [raison]` | Retire tous les rôles d'un membre |
+| `+kick <mention/id> [raison]` | Expulse un membre du serveur |
+| `+lock [#salon]` | Empêche les membres d'écrire dans un salon |
+| `+mute <mention/id> [durée] [raison]` | Exclut temporairement un membre (il ne peut plus écrire ni parler) |
+| `+piconly [#salon] [off]` | Réserve un salon aux images : les messages sans fichier sont supprimés |
+| `+renew [#salon]` | Recrée un salon à neuf, sans ses messages |
+| `+sanction <mention/id>` | Affiche l'historique des sanctions d'un membre |
+| `+unban <id>` | Lève le bannissement d'une personne |
+| `+unlock [#salon]` | Rouvre un salon verrouillé |
+| `+unmute <mention/id>` | Lève l'exclusion temporaire d'un membre |
+| `+vmute <mention/id> <durée> [raison]` | Rend un membre muet en vocal pendant une durée donnée |
+| `+warn <mention/id> <raison>` | Avertit un membre et l'inscrit dans son historique |
 
-### Antiraid — 13
+### Antiraid — 14
 
 | Commande | Rôle |
 | --- | --- |
-| `+antiban <on/off>` | Active/désactive l'antiban |
-| `+antibot <on/off>` | Active/désactive l'antibot |
-| `+antichannel <on/off>` | Active/désactive l'antichannel |
-| `+antieveryone <on/off>` | Active/désactive l'antieveryone |
-| `+antilink <on/off> [invite/all]` | Active ou désactive l'antilink |
-| `+antirole <on/off>` | Active/désactive l'antirole |
-| `+antispam <on/off> [nombre de messages]` | Active ou désactive l'antispam |
-| `+antiupdate <on/off>` | Active/désactive l'antiupdate |
-| `+antivanity <on/off>` | Active/désactive l'antivanity |
-| `+antiwebhook <on/off>` | Active/désactive l'antiwebhook |
+| `+antiban [on/off]` | Annule les bannissements faits par un membre non autorisé |
+| `+antibot [on/off]` | Expulse les bots ajoutés par un membre non autorisé |
+| `+antichannel [on/off]` | Bloque la création et la suppression de salons |
+| `+antieveryone [on/off]` | Supprime les mentions @everyone et @here |
+| `+antilink [on/off] [invite/all]` | Supprime les liens envoyés par les membres non autorisés |
+| `+antirole [on/off]` | Retire les rôles ajoutés par un membre non autorisé |
+| `+antispam [on/off] [messages] [période] [durée]` | Sanctionne les membres qui envoient trop de messages trop vite |
+| `+antitoken [on/off] [jours]` | Expulse les comptes Discord trop récents à leur arrivée |
+| `+antiupdate [on/off]` | Sanctionne la modification des paramètres du serveur |
+| `+antivanity [on/off]` | Restaure l'URL personnalisée du serveur |
+| `+antiwebhook [on/off]` | Supprime les webhooks créés par un membre non autorisé |
 | `+captcha [role]` | Permet de configurer/envoyer le captcha |
-| `+protect` | Permet d'affiche l'antiraid |
-| `+punish <module> <ban/kick/derank/timeout>` | Permet de gérer les sanctions pour l'antiraid |
+| `+protect` | Affiche l'état de toutes les protections et leur sanction |
+| `+punish [module] [ban/kick/derank/timeout]` | Choisit la sanction appliquée par chaque protection |
 
-### Contact — 10
+### Contact — 11
 
 | Commande | Rôle |
 | --- | --- |
-| `+add <mention/id>` | Permet d'ajouter une personne au ticket |
-| `+close` | Permet de close le ticket |
+| `+add <mention/id>` | Ajoute une personne au ticket |
+| `+close` | Ferme le ticket et archive la conversation |
 | `+ppl <@user>` | Envoie le lien PayPal d'un utilisateur |
 | `+pplconfig <@user> <lien>` | Configure le lien PayPal d'un utilisateur |
-| `+remove <mention/id>` | Permet de retirer une personne du ticket |
-| `+rename <message>` | Permet de renommer un ticket |
-| `+ticket <catégorie id>` | Permet de configurer les tickets |
+| `+remove <mention/id>` | Retire une personne du ticket |
+| `+rename <nom>` | Renomme le ticket |
+| `+settos [reset]` | Permet de modifier les conditions de service |
+| `+ticket [id catégorie]` | Publie le panneau de tickets dans ce salon |
 | `+ticketoption` | Permet de gérer les catégories de ticket (rôles ping automatiques inclus) |
 | `+ticketsuboption` | Permet de gérer les sous-catégories d'une catégorie de ticket (menu affiché uniquement à l'utilisateur après son choix de catégorie) |
 | `+tos` | Envoie les conditions de service dans un ticket |
@@ -521,42 +523,43 @@ Les paramètres entre chevrons sont obligatoires, ceux entre crochets facultatif
 
 | Commande | Rôle |
 | --- | --- |
-| `+boostlog [off]` | Active/désactive les logs boosts |
-| `+configlog <id catégorie/off>` | Crée tous les salons de logs dans une catégorie, visibles par les owners |
-| `+messagelog [off]` | Active/désactive les logs messages |
-| `+modlog [off]` | Active/désactive les logs de modération |
-| `+presetlogs [off]` | Active/désactive les logs prédéfinis |
-| `+raidlog [off]` | Active/désactive les logs raid |
-| `+rolelog [off]` | Active/désactive les logs rôle |
-| `+ticketlog [off]` | Active/désactive les logs ticket |
-| `+voicelog [off]` | ACtive/désactive les logs vocals |
+| `+boostlog [#salon/off]` | Active les logs boosts |
+| `+configlog [id catégorie/off]` | Installe tous les salons de logs en une fois |
+| `+messagelog [#salon/off]` | Active les logs messages |
+| `+modlog [#salon/off]` | Active les logs modération |
+| `+presetlogs [off]` | Installe tous les salons de logs en une fois (identique à configlog) |
+| `+raidlog [#salon/off]` | Active les logs antiraid |
+| `+rolelog [#salon/off]` | Active les logs rôles |
+| `+ticketlog [#salon/off]` | Active les logs tickets |
+| `+voicelog [#salon/off]` | Active les logs vocal |
 
-### Utilitaires — 22
+### Utilitaires — 23
 
 | Commande | Rôle |
 | --- | --- |
-| `+calc <calcul>` | Permet de faire un calcul simple |
+| `+calc <calcul>` | Fait un calcul |
 | `+deletestats` | Supprimer les salons de statistiques |
 | `+embed` | Permet de créer un embed |
-| `+emoji <emoji>` | Permet de créer un emoji |
-| `+gend <messsageId>` | Permet de terminer un giveaway |
-| `+ghostping <#1,#etc>` | Permet de configurer le ghostping |
-| `+greroll <messageId>` | Permet de prendre un nouveau gagnant pour un giveaway |
-| `+gstart <durée> <gagnant> <prix>` | Permet de créer un giveaway |
+| `+emoji <emoji> [emoji...]` | Ajoute au serveur des emojis venus d'un autre serveur |
+| `+gend [id du message]` | Termine un giveaway tout de suite |
+| `+ghostping <#salon...> | off` | Mentionne les nouveaux membres dans des salons, puis efface la mention |
+| `+greroll [id du message]` | Tire un nouveau gagnant pour un giveaway terminé |
+| `+gstart <durée> <gagnants> <prix>` | Lance un giveaway dans ce salon |
+| `+rappel <durée> [#salon] [message]` | Te mentionne après une durée, avec le message de ton choix |
 | `+resetinvites [@user]` | Remet à zéro le compteur d'invitations pour les giveaways |
-| `+say <message>` | Permet de faire répéter un message |
+| `+say <message>` | Fait écrire un message par le bot |
 | `+setautorole <@role/off>` | Configurer le rôle automatique aux nouveaux membres |
 | `+setconfess <salon/off>` | Permet de configurer le salon de confession |
-| `+setjoin <salon/off> <message>` | Permet de configurer un message de bienvenue |
+| `+setjoin <#salon> <message> | off` | Configure le message de bienvenue |
 | `+setsuggest <salon/off>` | Permet de configurer le salon de suggestions |
-| `+setupstats` | Créer les salons de statistiques |
+| `+setupstats` | Crée des salons qui affichent le nombre de membres, de connectés et de personnes en vocal |
 | `+setvouch [salon/off]` | Permet de configurer le salon des avis |
-| `+snipe` | Permet d'afficher le dernier message qui a été supprimé |
-| `+soutien <clear/role> <texte>` | Permet de configurer le soutien |
-| `+tempvoc <off/salon> <catégorie>` | Permet de configurer le salon vocal temporaire |
+| `+snipe` | Affiche le dernier message supprimé du salon |
+| `+soutien <@rôle> <texte> | off` | Donne un rôle aux membres qui affichent un texte dans leur statut |
+| `+tempvoc <id salon vocal> [id catégorie] | off` | Crée un salon vocal personnel pour chaque membre qui rejoint un salon donné |
 | `+topinvite` | Affiche le classement des membres ayant le plus d'invitations pour les giveaways |
 | `+variable` | Permet d'afficher les variables pour le message de bienvenue |
-| `+voicemove <@mention/id>` | Permet de déplacer un membre de vocal |
+| `+voicemove <mention/id>` | Déplace un membre dans ton salon vocal |
 
 ### Informations — 16
 
@@ -568,36 +571,36 @@ Les paramètres entre chevrons sont obligatoires, ceux entre crochets facultatif
 | `+banner [mention/id]` | Permet d'afficher la bannière d'une personne |
 | `+boosters` | Permet de voir la liste des boosters |
 | `+help` | Permet d'afficher la liste des commandes |
-| `+helpall` | Permet d'afficher la liste des commandes par permissions |
+| `+helpall` | Affiche les commandes rattachées à chaque niveau de permission |
 | `+pic [mention/id]` | Permet d'afficher la photo de profil d'une personne |
 | `+ping` | Permet d'afficher la latence du bot |
 | `+roleinfo <mention/id>` | Affiche des informations sur un rôle |
-| `+rolemembers <mention/id>` | Permet d'afficher un rôle avec ses membres |
+| `+rolemembers <@rôle/id>` | Liste les membres qui ont un rôle |
 | `+serverbanner` | Affiche la bannière du serveur |
 | `+serverinfo` | Affiche les informations du serveur |
 | `+serverpic` | Affiche l'icône du serveur |
-| `+userinfo [mention/id]` | Permet d'afficher des informations sur un membre du serveur |
+| `+userinfo [mention/id]` | Affiche les informations d'un membre |
 | `+vc` | Permet d'afficher les statistiques du serveur |
 
 ### Paramètres — 15
 
 | Commande | Rôle |
 | --- | --- |
-| `+config [clé] [valeur/reset]` | — |
-| `+delcommand [perms] [commande]` | Permet de retirer une commande d'une ou plusieurs permissions |
-| `+delperm [perms] [role]` | Permet de retirer un rôle d'une permission |
-| `+owner` | Permet de voir la liste des owner |
-| `+perms` | Permet de gérer les permissions |
-| `+prefix` | Permet de changer le préfixe |
-| `+setcolor` | Permet de changer la couleur des embed |
-| `+setcommand [perms] [commande]` | Permet d'ajouter plusieurs commandes à une ou plusieurs permissions |
-| `+setfooter <nom/reset>` | Permet de choisir le nom affiché dans le bas des panneaux |
+| `+config [section/clé] [valeur/reset]` | Permet de configurer les textes et couleurs des panneaux |
+| `+delcommand <niveau> <commandes>` | Détache des commandes d'un niveau de permission |
+| `+delperm <niveau> <@rôle/id>` | Retire un niveau de permission à un rôle |
+| `+owner` | Affiche la liste des owners |
+| `+perms` | Affiche les rôles et les commandes rattachés à chaque niveau de permission |
+| `+prefix [préfixe]` | Change le préfixe des commandes |
+| `+setcolor <#hex>` | Change la couleur principale du bot |
+| `+setcommand <niveau> <commandes>` | Rattache des commandes à un niveau de permission |
+| `+setfooter <nom/off>` | Permet de choisir le nom affiché dans le bas des panneaux |
 | `+setowner <mention/id> [mention/id...]` | Permet d'ajouter des owners |
-| `+setperm [perms] [role]` | Permet d'ajouter une permission à un rôle |
-| `+setpublic <on/off>` | Active ou désactive les commandes publiques. |
+| `+setperm <niveau> <@rôle/id>` | Donne un niveau de permission à un rôle |
+| `+setpublic [on/off]` | Ouvre à tout le serveur les commandes du niveau « public » |
 | `+unowner <mention/id>` | Permet de retirer un utilisateur de la liste des owners |
 | `+unwhitelist <mention/id>` | Permet de retirer un utilisateur de la whitelist |
-| `+whitelist [mention/id]` | Permet de gérer la whitelist |
+| `+whitelist [mention/id]` | Ajoute un membre à la whitelist, ou l'affiche |
 
 ### Gestions — 4
 
@@ -618,7 +621,7 @@ Les paramètres entre chevrons sont obligatoires, ceux entre crochets facultatif
 
 | Commande | Rôle |
 | --- | --- |
-| `/vouch` | Permet de vouch |
+| `/vouch` | Laisser un avis sur un service |
 
 ## Licence
 

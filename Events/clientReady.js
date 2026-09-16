@@ -3,6 +3,7 @@ import { applyPresence } from '../Utils/presence.js';
 import { inviteCache } from './guildMemberAdd.js';
 import { nettoyerVocauxTemporaires } from './voiceStateUpdate.js';
 import { reprendreVmutes } from '../Utils/moderation.js';
+import { reprendreRappels } from '../Utils/rappels.js';
 
 const INTERVALLE_STATS = 60 * 1000;
 
@@ -42,9 +43,10 @@ export default {
 			}
 		}
 
-		// Tâches laissées en suspens par un redémarrage : mutes vocaux à lever
-		// et vocaux temporaires restés vides pendant l'arrêt.
+		// Tâches laissées en suspens par un redémarrage : mutes vocaux à lever,
+		// rappels à replanifier et vocaux temporaires restés vides pendant l'arrêt.
 		reprendreVmutes(client);
+		reprendreRappels(client);
 		nettoyerVocauxTemporaires(client);
 
 		setInterval(() => {
