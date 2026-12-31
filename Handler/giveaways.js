@@ -1,14 +1,63 @@
 import { EmbedBuilder } from 'discord.js';
+import fs from 'node:fs/promises';
 import path from 'node:path';
-import { GiveawaysManager } from 'discord-giveaways';
+import { Giveaway, GiveawaysManager } from 'discord-giveaways';
 import { RACINE } from '#core/config.js';
+
+/*
+ * discord-giveaways interprète comme du code le texte placé entre accolades
+ * dans un lot ou un bas de page, et certains textes relus dans giveaways.json.
+ * La bibliothèque n'est plus mise à jour : on remplace donc ici ces deux
+ * endroits. Sa version est figée dans package.json pour que ce remplacement
+ * reste valable, et tests/securite.test.js le vérifie.
+ */
+
+/** Seules ces variables sont remplacées, le reste du texte est affiché tel quel. */
+const VARIABLES = /\{this\.(prize|hostedBy|winnerCount|messageURL)\}/g;
+
+Giveaway.prototype.fillInString = function (texte) {
+	if (typeof texte !== 'string') return null;
+	return texte.replace(VARIABLES, (_, nom) => String(this[nom])).trim();
+};
+
+/**
+ * Texte de bas de page « vide ». Discord refuse un bas de page sans aucun
+ * caractère : sans ce remplaçant, un serveur qui n'a rien choisi avec
+ * +setfooter ne pouvait pas lancer de giveaway du tout.
+ */
+export const SANS_PIED = '\u200B';
+
+const retirerPiedVide = (embed) => (embed?.data.footer?.text === SANS_PIED ? embed.setFooter(null) : embed);
+
+class GestionnaireGiveaways extends GiveawaysManager {
+	/** Le fichier est relu comme de simples données. */
+	async getAllGiveaways() {
+		const contenu = await fs.readFile(this.options.storage, 'utf8').catch((error) => {
+			if (error.code === 'ENOENT') return '[]';
+			throw error;
+		});
+		return JSON.parse(contenu);
+	}
+
+	generateMainEmbed(...args) {
+		return retirerPiedVide(super.generateMainEmbed(...args));
+	}
+
+	generateEndEmbed(...args) {
+		return retirerPiedVide(super.generateEndEmbed(...args));
+	}
+
+	generateNoValidParticipantsEndEmbed(...args) {
+		return retirerPiedVide(super.generateNoValidParticipantsEndEmbed(...args));
+	}
+}
 
 /**
  * Branche le gestionnaire de giveaways et le récapitulatif de fin de tirage.
  */
-export default function giveawayHandler(bot, config) {
-	bot.giveawaysManager = new GiveawaysManager(bot, {
-		storage: path.join(RACINE, 'giveaways.json'),
+export default function giveawayHandler(bot, config, fichier = path.join(RACINE, 'giveaways.json')) {
+	bot.giveawaysManager = new GestionnaireGiveaways(bot, {
+		storage: fichier,
 		updateCountdownEvery: 5000,
 		default: {
 			botsCanWin: false,

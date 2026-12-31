@@ -2,7 +2,7 @@ import db from '#core/db.js';
 import { denyIfNoPerm } from '#core/perms.js';
 import { invaliderCacheSoutien } from '../../Events/presenceUpdate.js';
 import { notice, send } from '#core/ui.js';
-import { roleCible } from '#core/cibles.js';
+import { refusRoleAutomatique, roleCible } from '#core/cibles.js';
 
 export const command = {
 	name: 'soutien',
@@ -34,9 +34,8 @@ export const command = {
 			), { allowedMentions: { parse: [] } });
 		}
 
-		if (!role.editable) {
-			return send(message.channel, notice(`${role} est au-dessus du rôle du bot : place le rôle du bot plus haut.`, config.color), { allowedMentions: { parse: [] } });
-		}
+		const refus = await refusRoleAutomatique(message, role, config);
+		if (refus) return send(message.channel, notice(refus, config.color), { allowedMentions: { parse: [] } });
 
 		db.run('INSERT OR REPLACE INTO soutien (guild, id, texte) VALUES (?, ?, ?)', [message.guild.id, role.id, texte], (err) => {
 			invaliderCacheSoutien(message.guild.id);

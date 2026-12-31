@@ -2,6 +2,7 @@ import db from '#core/db.js';
 import ms from 'ms';
 import { denyIfNoPerm } from '#core/perms.js';
 import { getFooterName, notice, send } from '#core/ui.js';
+import { SANS_PIED } from '../../Handler/giveaways.js';
 
 export const command = {
 	name: 'gstart',
@@ -35,7 +36,7 @@ export const command = {
 		// eslint-disable-next-line no-new-func
 		const bonus = new Function('member', `return (${table})[member.id] || null;`);
 
-		const piedDePage = (await getFooterName(message.guild, config)) || '';
+		const piedDePage = (await getFooterName(message.guild, config)) || SANS_PIED;
 
 		try {
 			await bot.giveawaysManager.start(message.channel, {

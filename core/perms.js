@@ -42,6 +42,14 @@ export async function estExempt(userId, config) {
 	});
 }
 
+/** Owner du bot : déclaré dans config.json, ou ajouté par +setowner. */
+export async function estOwner(userId, config) {
+	if (config?.owners?.includes(userId)) return true;
+	return new Promise((resolve) => {
+		db.get('SELECT id FROM owner WHERE id = ?', [userId], (err, row) => resolve(Boolean(row)));
+	});
+}
+
 export async function checkPerm(message, commandName, config) {
 	if (config.owners.includes(message.author.id)) return true;
 

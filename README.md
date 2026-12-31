@@ -41,12 +41,12 @@ fichier.
 
 | Technologie | Rôle | Pourquoi celle-ci |
 | --- | --- | --- |
-| Node.js 18+ | Environnement d'exécution | Modèle événementiel non bloquant, adapté à un bot qui attend en permanence des événements réseau |
+| Node.js 22+ | Environnement d'exécution | Modèle événementiel non bloquant, adapté à un bot qui attend en permanence des événements réseau |
 | discord.js v14 | Client de l'API Discord | Bibliothèque de référence, typée, qui masque la gestion de la passerelle WebSocket et des limites de débit |
 | ESM (`import`/`export`) | Système de modules | Standard du langage, et surtout `import()` dynamique — indispensable pour charger les commandes sans les lister à la main |
 | SQLite via `sqlite3` | Persistance | Aucun serveur à installer, la base est un fichier. Suffisant pour un seul serveur Discord, et déployable partout |
 | `dotenv` | Chargement des secrets | Sépare le token du code, condition pour publier le dépôt |
-| `discord-giveaways` | Tirages au sort | Gère la persistance et les minuteries des giveaways, un problème déjà résolu qu'il n'était pas utile de réécrire |
+| `discord-giveaways` | Tirages au sort | Gère la persistance et les minuteries des giveaways, un problème déjà résolu qu'il n'était pas utile de réécrire. Seule sa façon de remplir les textes est remplacée (`Handler/giveaways.js`), par une liste fixe de variables ; sa version est figée pour cette raison |
 
 ### Pourquoi SQLite plutôt qu'un fichier JSON
 
@@ -148,7 +148,7 @@ manipuler les builders de discord.js.
 | `Commands.js` | Charge `Commands/`, enregistre noms et alias |
 | `slashCommands.js` | Charge `SlashCommands/` et prépare l'enregistrement Discord |
 | `Events.js` | Branche les écouteurs et capture leurs erreurs |
-| `giveaways.js` | Gestionnaire de tirages et récapitulatif de fin |
+| `giveaways.js` | Gestionnaire de tirages, remplissage de leurs textes et récapitulatif de fin |
 | `anticrash.js` | Journalise les erreurs non capturées, arrêt propre sur SIGINT |
 
 ## Difficultés rencontrées
@@ -290,7 +290,7 @@ plutôt qu'à le modifier.
 
 | Dépendance | Version |
 | --- | --- |
-| Node.js | 18 ou plus récent |
+| Node.js | 22 ou plus récent |
 | npm | fourni avec Node.js |
 | Outils de compilation | requis par `sqlite3` (build-essential sous Linux, Visual Studio Build Tools sous Windows) |
 
@@ -370,8 +370,8 @@ Ces instructions valent pour Pterodactyl et les panneaux qui en dérivent.
 
 ### L'egg et la version de Node
 
-Utilisez un egg **Node.js générique**. Réglez la version sur **18 minimum**, 20 ou
-22 de préférence, et indiquez `index.js` comme fichier principal. La commande de
+Utilisez un egg **Node.js générique**. Réglez la version sur **22 minimum**,
+24 de préférence, et indiquez `index.js` comme fichier principal. La commande de
 démarrage peut être `node index.js` ou `npm start` : les chemins du bot sont
 résolus depuis l'emplacement du code, jamais depuis le dossier de lancement.
 
@@ -450,11 +450,21 @@ qui passe autorisant l'exécution :
 
 1. `owners` de `config.json` — accès total
 2. Commandes publiques, si `+setpublic on` est actif et la commande rattachée
-3. Whitelist, gérée par `+whitelist`
+3. Whitelist, gérée par `+whitelist` — accès à toutes les commandes, comme un owner : à réserver aux personnes de confiance
 4. Owners ajoutés en base par `+setowner`
 5. Niveaux 1 à 12 : `+setperm <niveau> <rôle>` puis `+setcommand <niveau> <commande>`
 
 Par défaut aucun niveau n'est attribué : seul un owner peut lancer des commandes.
+
+Le bot ne prête pas ses propres droits à celui qui l'utilise :
+
+- `+addrole`, `+delrole`, `+setautorole`, `+soutien` et `+captcha` refusent un rôle
+  supérieur ou égal à celui de la personne qui tape la commande (sauf pour le
+  propriétaire du serveur, et pour les owners dans les trois dernières).
+- Un message du bot ne notifie que des personnes. `@everyone` et les rôles ne sont
+  notifiés que par `+say`, si l'auteur a lui-même cette permission dans le salon, et
+  à l'ouverture d'un ticket pour les rôles choisis. Une confession, une suggestion
+  ou un avis ne notifie personne.
 
 ## Commandes
 
@@ -600,7 +610,7 @@ Les paramètres entre chevrons sont obligatoires, ceux entre crochets facultatif
 | `+setpublic [on/off]` | Ouvre à tout le serveur les commandes du niveau « public » |
 | `+unowner <mention/id>` | Permet de retirer un utilisateur de la liste des owners |
 | `+unwhitelist <mention/id>` | Permet de retirer un utilisateur de la whitelist |
-| `+whitelist [mention/id]` | Ajoute un membre à la whitelist, ou l'affiche |
+| `+whitelist [mention/id]` | Donne à un membre toutes les commandes du bot, ou affiche la whitelist |
 
 ### Gestions — 4
 

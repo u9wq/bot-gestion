@@ -76,8 +76,9 @@ export const command = {
 
 		// Sans ce filet, la moindre erreur laisse « L'application n'a pas
 		// repondu » a l'ecran, sans rien dans les logs cote client.
+		// L'avis est écrit par un membre : il ne notifie personne.
 		const repondre = (container, ephemeral = false) =>
-			reply(interaction, container, { ephemeral }).catch((err) => {
+			reply(interaction, container, { ephemeral, allowedMentions: { parse: [] } }).catch((err) => {
 				console.error('[VOUCH] reponse impossible :', err.message);
 			});
 

@@ -1,6 +1,7 @@
 import db from '#core/db.js';
 import { denyIfNoPerm } from '#core/perms.js';
 import { notice, send } from '#core/ui.js';
+import { refusRoleAutomatique } from '#core/cibles.js';
 
 export const command = {
     name: 'setautorole',
@@ -19,6 +20,9 @@ export const command = {
 
         const role = message.mentions.roles.first() || message.guild.roles.cache.get(arg[1]);
         if (!role) return send(message.channel, notice(`Usage : \`${config.prefix}setautorole <@role/off>\``, config.color));
+
+        const refus = await refusRoleAutomatique(message, role, config);
+        if (refus) return send(message.channel, notice(refus, config.color), { allowedMentions: { parse: [] } });
 
         db.get('SELECT guildId FROM autorole WHERE guildId = ?', [message.guild.id], (err, row) => {
             if (!row) {

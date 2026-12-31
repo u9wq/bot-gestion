@@ -13,6 +13,7 @@
 import 'dotenv/config';
 import Discord from 'discord.js';
 import config, { VERSION } from '#core/config.js';
+import { OPTIONS_CLIENT } from '#core/client.js';
 import { estActif, resumerModules } from '#core/modules.js';
 
 import commandHandler from '#core/handlers/commands.js';
@@ -21,42 +22,7 @@ import eventHandler from '#core/handlers/events.js';
 import anticrashHandler from '#core/handlers/anticrash.js';
 import giveawayHandler from './Handler/giveaways.js';
 
-const bot = new Discord.Client({
-	// Liste explicite plutôt que le nombre 3276799 : la valeur est identique,
-	// mais on voit ce que le bot demande sans décoder un bitfield.
-	// Les trois intents privilégiés doivent être cochés sur le portail
-	// développeur, sinon bot.login échoue avec DisallowedIntents.
-	intents: [
-		Discord.GatewayIntentBits.Guilds,
-		Discord.GatewayIntentBits.GuildMembers,               // privilégié
-		Discord.GatewayIntentBits.GuildModeration,
-		Discord.GatewayIntentBits.GuildExpressions,
-		Discord.GatewayIntentBits.GuildIntegrations,
-		Discord.GatewayIntentBits.GuildWebhooks,
-		Discord.GatewayIntentBits.GuildInvites,
-		Discord.GatewayIntentBits.GuildVoiceStates,
-		Discord.GatewayIntentBits.GuildPresences,             // privilégié
-		Discord.GatewayIntentBits.GuildMessages,
-		Discord.GatewayIntentBits.GuildMessageReactions,
-		Discord.GatewayIntentBits.GuildMessageTyping,
-		Discord.GatewayIntentBits.DirectMessages,
-		Discord.GatewayIntentBits.DirectMessageReactions,
-		Discord.GatewayIntentBits.DirectMessageTyping,
-		Discord.GatewayIntentBits.MessageContent,             // privilégié
-		Discord.GatewayIntentBits.GuildScheduledEvents,
-		Discord.GatewayIntentBits.AutoModerationConfiguration,
-		Discord.GatewayIntentBits.AutoModerationExecution
-	],
-	partials: [
-		Discord.Partials.Channel,
-		Discord.Partials.Message,
-		Discord.Partials.User,
-		Discord.Partials.GuildMember,
-		Discord.Partials.Reaction,
-		Discord.Partials.ThreadMember,
-		Discord.Partials.GuildScheduledEvent
-	]
-});
+const bot = new Discord.Client(OPTIONS_CLIENT);
 
 bot.commands = new Discord.Collection();
 bot.slashCommands = new Discord.Collection();

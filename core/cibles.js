@@ -1,4 +1,4 @@
-import db from '#core/db.js';
+import { estOwner } from '#core/perms.js';
 
 /**
  * Résolution de la personne visée par une commande.
@@ -30,10 +30,9 @@ export function roleCible(message, arg) {
 	return m ? message.guild.roles.cache.get(m[1] || m[2]) ?? null : null;
 }
 
-function estOwnerEnBase(id) {
-	return new Promise((resolve) => {
-		db.get('SELECT id FROM owner WHERE id = ?', [id], (err, row) => resolve(Boolean(row)));
-	});
+/** Propriétaire du serveur ou owner du bot : pas soumis à la hiérarchie des rôles. */
+async function estPrivilegie(message, config) {
+	return message.author.id === message.guild.ownerId || estOwner(message.author.id, config);
 }
 
 /**
@@ -49,11 +48,7 @@ export async function refusSanction(message, cible, config) {
 	if (cible.id === message.guild.ownerId) return 'Le propriétaire du serveur ne peut pas être sanctionné.';
 	if (cible.id === message.client.user.id) return 'Je ne peux pas me sanctionner moi-même.';
 
-	const privilegie = message.author.id === message.guild.ownerId
-		|| config.owners?.includes(message.author.id)
-		|| await estOwnerEnBase(message.author.id);
-
-	if (!privilegie && message.member.roles.highest.position <= cible.roles.highest.position) {
+	if (!(await estPrivilegie(message, config)) && message.member.roles.highest.position <= cible.roles.highest.position) {
 		return `Le rôle le plus haut de <@${cible.id}> est supérieur ou égal au tien.`;
 	}
 
@@ -66,10 +61,18 @@ export async function refusSanction(message, cible, config) {
 
 
 /** Peut-on donner ou retirer ce rôle ? Renvoie la raison du refus, ou null. */
-export function verifierRole(message, role) {
-	const privilegie = message.author.id === message.guild.ownerId;
+export function verifierRole(message, role, privilegie = message.author.id === message.guild.ownerId) {
 	if (role.managed) return `${role} est géré par une intégration et ne peut pas être attribué à la main.`;
 	if (!privilegie && message.member.roles.highest.position <= role.position) return `${role} est supérieur ou égal à ton rôle le plus haut.`;
 	if (!role.editable) return `${role} est au-dessus du rôle du bot : place le rôle du bot plus haut.`;
 	return null;
+}
+
+/**
+ * Même question pour un rôle que le bot donnera ensuite tout seul (à l'arrivée,
+ * au captcha, au soutien) : celui qui le règle finit par l'obtenir, donc il ne
+ * peut pas choisir un rôle supérieur ou égal au sien.
+ */
+export async function refusRoleAutomatique(message, role, config) {
+	return verifierRole(message, role, await estPrivilegie(message, config));
 }

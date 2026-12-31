@@ -25,6 +25,9 @@ const MODULE_PAR_PREFIXE = [
 	['tos_', 'tickets']
 ];
 
+/** Texte écrit par un membre et publié par le bot : il ne notifie personne. */
+const SANS_MENTION = { allowedMentions: { parse: [] } };
+
 function composantAutorise(customId) {
 	const entree = MODULE_PAR_PREFIXE.find(([prefixe]) => customId.startsWith(prefixe));
 	return entree ? estActif(entree[1]) : true;
@@ -232,7 +235,7 @@ export default {
 					body: confession,
 					accent: accentFor(config, 'confess'),
 					footer: await footerText(interaction.guild, config, { updated: false })
-				}));
+				}), SANS_MENTION);
 
 				await refreshPanel(
 					confessChannel,
@@ -311,7 +314,7 @@ export default {
 ${suggestion}`,
 					accent: accentFor(config, 'suggest'),
 					footer: await footerText(interaction.guild, config, { updated: false })
-				}));
+				}), SANS_MENTION);
 
 				await sentMsg.react('✅');
 				await sentMsg.react('❌');

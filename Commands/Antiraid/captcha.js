@@ -2,6 +2,7 @@ import { ButtonBuilder, ButtonStyle } from 'discord.js';
 import db from '#core/db.js';
 import { denyIfNoPerm } from '#core/perms.js';
 import { panel, notice, send, footerText } from '#core/ui.js';
+import { refusRoleAutomatique } from '#core/cibles.js';
 
 export const command = {
 	name: 'captcha',
@@ -16,6 +17,9 @@ export const command = {
 			if (!role) {
 				return send(message.channel, notice('Rôle invalide ou introuvable.', config.color));
 			}
+
+			const refus = await refusRoleAutomatique(message, role, config);
+			if (refus) return send(message.channel, notice(refus, config.color), { allowedMentions: { parse: [] } });
 
 			db.run(`INSERT OR REPLACE INTO captcha (guild, id) VALUES (?, ?)`, [message.guild.id, role.id], (err) => {
 				if (err) console.error(err);
